@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 
 import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
+import { canOpenPath } from '@/lib/auth/staff-access'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
 import { loadActivity } from '@/lib/dashboard/queries'
@@ -47,7 +48,7 @@ function DashboardPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const range = parseOverviewRange(searchParams.get('range'))
-  const { defaultCurrency, profile } = useAuth()
+  const { defaultCurrency, profile, accountRole } = useAuth()
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
@@ -166,9 +167,11 @@ function DashboardPageInner() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             <PipelineCard data={data} currency={defaultCurrency} />
             <TeamCard data={data} now={now} />
-            <div className="lg:col-span-2 2xl:col-span-1">
-              <CampaignsCard data={data} />
-            </div>
+            {canOpenPath(accountRole, '/broadcasts') && (
+              <div className="lg:col-span-2 2xl:col-span-1">
+                <CampaignsCard data={data} />
+              </div>
+            )}
           </div>
 
           <ActivityFeed items={activity} loading={activityLoading} />

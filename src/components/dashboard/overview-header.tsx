@@ -19,6 +19,8 @@ import {
   type DashboardOverview,
   type OverviewRange,
 } from '@/lib/dashboard/overview'
+import { useAuth } from '@/hooks/use-auth'
+import { canOpenPath } from '@/lib/auth/staff-access'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
 import { WhatsAppHealthChip } from './whatsapp-health-chip'
@@ -52,6 +54,7 @@ export function OverviewHeader({
 }) {
   const t = useTranslations('Dashboard.overview.header')
   const router = useRouter()
+  const { accountRole } = useAuth()
   const formatDuration = useFormatDuration()
   const firstName = name?.trim().split(/\s+/)[0] || null
 
@@ -104,7 +107,7 @@ export function OverviewHeader({
             <ChevronDown className="opacity-70" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            {NEW_ITEMS.map(({ key, href, icon: Icon }) => (
+            {NEW_ITEMS.filter((i) => canOpenPath(accountRole, i.href)).map(({ key, href, icon: Icon }) => (
               <DropdownMenuItem key={key} onClick={() => router.push(href)}>
                 <Icon aria-hidden />
                 {t(key)}

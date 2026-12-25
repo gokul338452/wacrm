@@ -70,6 +70,11 @@ export const RAIL_GROUPS: { label: string | null; group: SectionMeta['group'] }[
   { label: 'Workspace', group: 'workspace' },
 ];
 
+/** Staff manage only their own account; workspace settings are for admins. */
+export function canOpenSection(section: SettingsSection, isAdmin: boolean): boolean {
+  return isAdmin || SECTION_META[section].group === 'account';
+}
+
 function isSection(value: string | null): value is SettingsSection {
   return !!value && (SETTINGS_SECTIONS as readonly string[]).includes(value);
 }

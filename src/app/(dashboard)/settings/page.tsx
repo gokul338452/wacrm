@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { LogOut } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { useAuth } from '@/hooks/use-auth';
@@ -19,7 +20,9 @@ import { DealsSettings } from '@/components/settings/deals-settings';
 import { InboxSettings } from '@/components/settings/inbox-settings';
 import { MembersTab } from '@/components/settings/members-tab';
 import { ApiKeysSettings } from '@/components/settings/api-keys-settings';
+import { Button } from '@/components/ui/button';
 import {
+  canOpenSection,
   resolveSection,
   type SettingsSection,
 } from '@/components/settings/settings-sections';
@@ -43,15 +46,19 @@ export default function SettingsPage() {
 function SettingsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { defaultCurrency } = useAuth();
+  const { defaultCurrency, canManageMembers, profileLoading, signOut } = useAuth();
   const { mode } = useTheme();
   const t = useTranslations('Settings');
+  const tSidebar = useTranslations('Sidebar');
 
   // The URL (`?tab=`) is the single source of truth for the active
   // section — deep-linkable, and it keeps the existing links in the
   // app sidebar/header working. Legacy tab values (tags, custom-fields)
   // resolve onto their new home; unknown/empty → the Overview landing.
-  const section = resolveSection(searchParams.get('tab'));
+  const requested = resolveSection(searchParams.get('tab'));
+  const section = canOpenSection(requested, canManageMembers)
+    ? requested
+    : 'profile';
 
   const go = (next: SettingsSection) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -98,7 +105,14 @@ function SettingsPageInner() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start">
         <SettingsRail active={section} onSelect={go} hints={hints} />
-        <div className="min-w-0">{panel[section]}</div>
+        <div className="min-w-0">{profileLoading ? null : panel[section]}</div>
+      </div>
+
+      <div className="mt-8 border-t border-border pt-6">
+        <Button variant="outline" onClick={signOut}>
+          <LogOut className="size-4" />
+          {tSidebar('menuSignOut')}
+        </Button>
       </div>
     </div>
   );
