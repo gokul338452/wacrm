@@ -8,7 +8,10 @@ describe("canOpenPath", () => {
       expect(canOpenPath(role, "/flows/1/runs")).toBe(false);
       expect(canOpenPath(role, "/broadcasts/new")).toBe(false);
       expect(canOpenPath(role, "/agents")).toBe(false);
-      expect(canOpenPath(role, "/contacts")).toBe(true);
+      expect(canOpenPath(role, "/inbox")).toBe(false);
+      expect(canOpenPath(role, "/contacts")).toBe(false);
+      expect(canOpenPath(role, "/leads")).toBe(true);
+      expect(canOpenPath(role, "/follow-ups")).toBe(true);
     }
   });
   it("lets the owner and admins in", () => {

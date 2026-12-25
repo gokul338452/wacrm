@@ -19,6 +19,8 @@
   "Sidebar": {
     "title": "Modelo de CRM para WhatsApp",
     "primaryNav": "Principal",
+    "leads": "Leads",
+    "followUps": "Acompanhamentos",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
@@ -44,6 +46,8 @@
     "menuSignOut": "Sair"
   },
   "Header": {
+    "leads": "Leads",
+    "followUps": "Acompanhamentos",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",

@@ -2,6 +2,9 @@ import { canEditSettings, type AccountRole } from "./roles";
 
 /** Pages only the owner and admins may open. Staff never see them. */
 export const ADMIN_ONLY_PATHS = [
+  "/inbox",
+  "/contacts",
+  "/pipelines",
   "/broadcasts",
   "/automations",
   "/flows",

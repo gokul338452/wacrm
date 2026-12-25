@@ -1,0 +1,62 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { fetchAllPages } from '@/lib/supabase/paged-query';
+import { useAuth } from '@/hooks/use-auth';
+import type { Lead } from '@/lib/leads/leads';
+
+export interface Named { id: string; name: string }
+
+/** Leads the signed-in person may see (the database decides), kept live. */
+export function useLeads() {
+  const { accountId, canManageMembers } = useAuth();
+  const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [sources, setSources] = useState<Named[]>([]);
+  const [reasons, setReasons] = useState<Named[]>([]);
+  const [staff, setStaff] = useState<Named[]>([]);
+  const timer = useRef<number | null>(null);
+
+  const reload = useCallback(async () => {
+    try {
+      const rows = await fetchAllPages<Lead>((from, to) =>
+        createClient().from('leads').select('*').order('created_at', { ascending: false }).order('id').range(from, to),
+      );
+      setLeads(rows);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!accountId) return;
+    const db = createClient();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void reload();
+    void db.from('lead_sources').select('id,name').order('name').then((r) => setSources(r.data ?? []));
+    void db.from('lost_reasons').select('id,name').order('name').then((r) =>
+      setReasons((r.data ?? []).sort((a, b) => Number(a.name === 'Other') - Number(b.name === 'Other'))),
+    );
+    if (canManageMembers) {
+      void fetch('/api/account/members', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => setStaff((d.members ?? []).map((m: { user_id: string; full_name: string | null; email?: string }) => ({ id: m.user_id, name: m.full_name || m.email || 'Staff' }))))
+        .catch(() => {});
+    }
+    const later = () => {
+      if (timer.current) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => void reload(), 500);
+    };
+    const ch = db.channel(`leads-${Math.random()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, later)
+      .subscribe();
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+      void db.removeChannel(ch);
+    };
+  }, [accountId, canManageMembers, reload]);
+
+  return { leads, failed, reload, sources, reasons, staff, isAdmin: canManageMembers };
+}

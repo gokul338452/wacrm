@@ -24,6 +24,7 @@ import { derivePresence } from '@/lib/presence'
 import { ActivityFeed } from '@/components/dashboard/activity-feed'
 import { AttentionRow } from '@/components/dashboard/attention-row'
 import { CampaignsCard } from '@/components/dashboard/campaigns-card'
+import { LeadsOverview } from '@/components/leads/leads-overview'
 import { KpiRow } from '@/components/dashboard/kpi-row'
 import { MessageVolumeCard } from '@/components/dashboard/message-volume-card'
 import { OverviewHeader } from '@/components/dashboard/overview-header'
@@ -43,12 +44,12 @@ export default function DashboardPage() {
   )
 }
 
-function DashboardPageInner() {
+function WhatsAppOverview() {
   const t = useTranslations('Dashboard.overview')
   const router = useRouter()
   const searchParams = useSearchParams()
   const range = parseOverviewRange(searchParams.get('range'))
-  const { defaultCurrency, profile, accountRole } = useAuth()
+  const { defaultCurrency, accountRole } = useAuth()
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
@@ -147,7 +148,6 @@ function DashboardPageInner() {
       <OverviewHeader
         data={data}
         now={now}
-        name={profile?.full_name ?? null}
         range={range}
         onRangeChange={handleRangeChange}
       />
@@ -177,6 +177,16 @@ function DashboardPageInner() {
           <ActivityFeed items={activity} loading={activityLoading} />
         </>
       )}
+    </div>
+  )
+}
+
+function DashboardPageInner() {
+  const { canManageMembers } = useAuth()
+  return (
+    <div className="space-y-8">
+      <LeadsOverview />
+      {canManageMembers && <WhatsAppOverview />}
     </div>
   )
 }

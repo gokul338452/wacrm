@@ -333,8 +333,8 @@ describe('POST /api/whatsapp/send — role enforcement', () => {
     expect(messageInserts).toHaveLength(0)
   })
 
-  it('allows an agent through', async () => {
-    callerRole = 'agent'
+  it('allows an admin through', async () => {
+    callerRole = 'admin'
 
     const res = await postContactTemplate()
 

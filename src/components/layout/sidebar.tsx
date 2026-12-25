@@ -11,6 +11,8 @@ import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import {
   Bell,
   Bot,
+  CalendarClock,
+  ContactRound,
   Crown,
   GitBranch,
   LayoutDashboard,
@@ -93,6 +95,8 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
+  { href: "/follow-ups", labelKey: "followUps", icon: CalendarClock },
+  { href: "/leads", labelKey: "leads", icon: ContactRound },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },

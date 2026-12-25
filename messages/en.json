@@ -19,6 +19,8 @@
   "Sidebar": {
     "title": "CRM Template for WhatsApp",
     "primaryNav": "Primary",
+    "leads": "Leads",
+    "followUps": "Follow-ups",
     "dashboard": "Dashboard",
     "inbox": "Inbox",
     "notifications": "Notifications",
@@ -44,6 +46,8 @@
     "menuSignOut": "Sign out"
   },
   "Header": {
+    "leads": "Leads",
+    "followUps": "Follow-ups",
     "dashboard": "Dashboard",
     "inbox": "Inbox",
     "notifications": "Notifications",

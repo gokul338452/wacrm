@@ -32,23 +32,14 @@ const NEW_ITEMS = [
   { key: 'newAutomation', href: '/automations/new', icon: Zap },
 ] as const
 
-function partOfDay(date: Date): 'morning' | 'afternoon' | 'evening' {
-  const h = date.getHours()
-  if (h < 12) return 'morning'
-  if (h < 18) return 'afternoon'
-  return 'evening'
-}
-
 export function OverviewHeader({
   data,
   now,
-  name,
   range,
   onRangeChange,
 }: {
   data: DashboardOverview | null
   now: number
-  name: string | null
   range: OverviewRange
   onRangeChange: (range: OverviewRange) => void
 }) {
@@ -56,7 +47,6 @@ export function OverviewHeader({
   const router = useRouter()
   const { accountRole } = useAuth()
   const formatDuration = useFormatDuration()
-  const firstName = name?.trim().split(/\s+/)[0] || null
 
   let context: string | null = null
   if (data) {
@@ -76,9 +66,7 @@ export function OverviewHeader({
         {data ? (
           <>
             <h2 className="text-xl font-semibold tracking-tight text-foreground">
-              {firstName
-                ? t(`greeting.${partOfDay(new Date(now))}`, { name: firstName })
-                : t(`greetingNoName.${partOfDay(new Date(now))}`)}
+              WhatsApp
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">{context}</p>
           </>
