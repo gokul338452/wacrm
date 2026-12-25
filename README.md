@@ -1,4 +1,4 @@
-# Q Control CRM to Quickenrol
+# Quickenrol
 
 Built on the open-source project wacrm described below.
 

@@ -42,23 +42,23 @@ describe('dashboard', () => {
   });
 });
 
-describe('Q Control CRM to Quickenrol name', () => {
+describe('Quickenrol name', () => {
   it('shows one sign-in form with the logo, name and number, and no role choice', () => {
     const page = html(<LoginPage />);
-    for (const s of ['Q Control CRM to Quickenrol', '+91 70128 84378', 'quickenrol-mark.png']) expect(page).toContain(s);
-    expect(page).not.toMatch(/quickenrol education/i);
+    for (const s of ['Quickenrol', '+91 70128 84378', 'quickenrol-mark.png']) expect(page).toContain(s);
+    expect(page).not.toMatch(/quickenrol education|q control/i);
     expect(page.match(/<form/g)).toHaveLength(1);
     expect(page.match(/type="submit"/g)).toHaveLength(1);
     expect(page).not.toMatch(/\b(admin|staff|agent|owner)\b|role="(tab|radio|switch)"|type="radio"|<select/i);
-    expect(html(<SidebarBrand />)).toContain('Q Control CRM to Quickenrol');
+    expect(html(<SidebarBrand />)).toContain('Quickenrol');
   });
   it('leaves no old CRM name in any language', () => {
-    for (const m of [en, es, ko, pt]) expect(JSON.stringify(m)).not.toMatch(/wacrm|quickenrol crm|quickenrol education|crm template|plantilla de crm|modelo de crm|CRM 템플릿/i);
+    for (const m of [en, es, ko, pt]) expect(JSON.stringify(m)).not.toMatch(/wacrm|q control|quickenrol crm|quickenrol education|crm template|plantilla de crm|modelo de crm|CRM 템플릿/i);
   });
   it('names the invited position in every language', () => {
     for (const m of [en, es, ko, pt]) {
       for (const text of [m.Settings.invite.whatsappMessage, m.Settings.invite.preview, m.JoinPage.invitedTo]) {
-        expect(text).toContain('Q Control CRM to Quickenrol');
+        expect(text).toContain('Quickenrol');
         expect(text).toContain('{role}');
       }
       expect(Object.keys(m.Settings.positions).sort()).toEqual(['admin', 'agent', 'owner', 'viewer']);
@@ -76,12 +76,12 @@ describe('sign-up email', () => {
 
   it('names the CRM and the invited position', () => {
     const mail = compose(row('signup'), 'Staff (Agent)');
-    expect(mail.subject).toBe('You are invited to join Q Control CRM to Quickenrol as Staff (Agent)');
-    expect(mail.text).toContain('You are invited to join Q Control CRM to Quickenrol as Staff (Agent).');
+    expect(mail.subject).toBe('You are invited to join Quickenrol as Staff (Agent)');
+    expect(mail.text).toContain('You are invited to join Quickenrol as Staff (Agent).');
     for (const a of ['signup', 'invite', 'recovery', 'magiclink', 'email_change', 'reauthentication']) {
       const m = compose(row(a));
-      expect(m.subject).toContain('Q Control CRM to Quickenrol');
-      expect(m.subject + m.html + m.text).not.toMatch(/quickenrol crm/i);
+      expect(m.subject).toContain('Quickenrol');
+      expect(m.subject + m.html + m.text).not.toMatch(/quickenrol crm|q control/i);
     }
   });
   it('finds the invitation only in this site’s own join link', () => {
