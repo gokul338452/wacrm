@@ -163,6 +163,15 @@ BEGIN
     RAISE EXCEPTION 'anon can execute dashboard_overview — migration 059 grants are wrong';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND (table_name, column_name) IN (('accounts', 'default_currency'), ('deals', 'currency'))
+      AND column_default NOT LIKE '%INR%'
+  ) THEN
+    RAISE EXCEPTION 'currency defaults are not INR — migration 094 did not apply';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;

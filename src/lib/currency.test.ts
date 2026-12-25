@@ -14,8 +14,19 @@ describe("formatCurrency", () => {
     expect(out).not.toContain(".00");
   });
 
-  it("defaults to USD when no currency is given", () => {
-    expect(formatCurrency(10)).toBe(formatCurrency(10, DEFAULT_CURRENCY));
+  it("defaults to INR (₹) when no currency is given", () => {
+    expect(DEFAULT_CURRENCY).toBe("INR");
+    expect(formatCurrency(10)).toBe(formatCurrency(10, "INR"));
+    expect(formatCurrency(10)).toContain("₹");
+  });
+
+  it("keeps an explicitly saved currency instead of the INR fallback", () => {
+    expect(formatCurrency(10, "USD")).toContain("$");
+    expect(formatCurrency(10, "USD")).not.toContain("₹");
+  });
+
+  it("offers INR in the currency picker", () => {
+    expect(CURRENCIES.find((c) => c.code === "INR")?.symbol).toBe("₹");
   });
 
   it("treats an empty-string currency as the default", () => {
@@ -57,6 +68,11 @@ describe("formatCurrencyShort", () => {
   it("uses the matching symbol for non-USD currencies", () => {
     expect(formatCurrencyShort(1_000, "EUR")).toBe("€1.0k");
     expect(formatCurrencyShort(1_000, "INR")).toBe("₹1.0k");
+  });
+
+  it("defaults to ₹ when no currency is given", () => {
+    expect(formatCurrencyShort(3_400)).toBe("₹3.4k");
+    expect(formatCurrencyShort(3_400, "")).toBe("₹3.4k");
   });
 
   it("falls back to the code prefix for unknown currencies (no throw)", () => {
