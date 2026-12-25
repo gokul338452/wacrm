@@ -1,6 +1,6 @@
-# Q Control CRM
+# Q Control CRM to Quickenrol
 
-The CRM of QuickEnrol Education, built on the open-source project wacrm described below.
+Built on the open-source project wacrm described below.
 
 ## wacrm — open-source WhatsApp CRM
 

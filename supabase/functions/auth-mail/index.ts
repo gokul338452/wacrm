@@ -11,11 +11,11 @@ const json = (status: number, body: unknown) =>
 const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 const COPY: Record<string, { subject: string; line: string; button: string; next: string; type: string }> = {
-  recovery: { subject: 'Reset your Q Control CRM password', line: 'We received a request to reset your password. Press the button below to choose a new one.', button: 'Choose a new password', next: '/reset-password', type: 'recovery' },
-  signup: { subject: 'Confirm your Q Control CRM account', line: 'Press the button below to confirm your email and join the team.', button: 'Confirm my email', next: '/dashboard', type: 'signup' },
-  invite: { subject: 'Your Q Control CRM invite', line: 'You are invited to join Q Control CRM. Press the button below to start.', button: 'Accept invite', next: '/reset-password', type: 'invite' },
-  magiclink: { subject: 'Your Q Control CRM sign-in link', line: 'Press the button below to sign in.', button: 'Sign in', next: '/dashboard', type: 'magiclink' },
-  email_change: { subject: 'Confirm your new email for Q Control CRM', line: 'Press the button below to confirm the email change on your account.', button: 'Confirm the change', next: '/settings', type: 'email_change' },
+  recovery: { subject: 'Reset your Q Control CRM to Quickenrol password', line: 'We received a request to reset your password. Press the button below to choose a new one.', button: 'Choose a new password', next: '/reset-password', type: 'recovery' },
+  signup: { subject: 'Confirm your Q Control CRM to Quickenrol account', line: 'Press the button below to confirm your email and join the team.', button: 'Confirm my email', next: '/dashboard', type: 'signup' },
+  invite: { subject: 'Your Q Control CRM to Quickenrol invite', line: 'You are invited to join Q Control CRM to Quickenrol. Press the button below to start.', button: 'Accept invite', next: '/reset-password', type: 'invite' },
+  magiclink: { subject: 'Your Q Control CRM to Quickenrol sign-in link', line: 'Press the button below to sign in.', button: 'Sign in', next: '/dashboard', type: 'magiclink' },
+  email_change: { subject: 'Confirm your new email for Q Control CRM to Quickenrol', line: 'Press the button below to confirm the email change on your account.', button: 'Confirm the change', next: '/settings', type: 'email_change' },
 };
 
 // The position someone was invited to, worded as on the invitation page.
@@ -64,7 +64,7 @@ function compose(row: { action: string; token: string | null; token_hash: string
   if (row.action === 'reauthentication') {
     const code = esc(row.token || '');
     return {
-      subject: 'Your Q Control CRM security code',
+      subject: 'Your Q Control CRM to Quickenrol security code',
       html: shell(`<p style="${p}">Use this code to confirm it is you:</p><p style="font-size:26px;font-weight:700;letter-spacing:4px;color:#1F2937;margin:0 0 20px">${code}</p><p style="${small}">If you did not ask for this, you can ignore this email.</p>`),
       text: `Use this code to confirm it is you: ${row.token || ''}\n\nIf you did not ask for this, you can ignore this email.`,
     };
@@ -74,8 +74,8 @@ function compose(row: { action: string; token: string | null; token_hash: string
   const invited = position && (row.action === 'signup' || row.action === 'invite');
   const c = invited ? {
     ...base,
-    subject: `You are invited to join Q Control CRM as ${position}`,
-    line: `You are invited to join Q Control CRM as ${position}. ${row.action === 'signup' ? 'Press the button below to confirm your email and accept.' : 'Press the button below to start.'}`,
+    subject: `You are invited to join Q Control CRM to Quickenrol as ${position}`,
+    line: `You are invited to join Q Control CRM to Quickenrol as ${position}. ${row.action === 'signup' ? 'Press the button below to confirm your email and accept.' : 'Press the button below to start.'}`,
   } : base;
   const url = link(row.redirect_to || '', row.token_hash, c);
   const note = 'This link works once and expires soon. If you did not ask for it, you can ignore this email.';
