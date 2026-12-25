@@ -9,14 +9,17 @@ import {
   COURSE_ENQUIRY_FLOW_DRAFT,
   FEE_FOLLOW_UP_TEXT,
   MESSAGE_DRAFTS,
+  UNIVERSITY_UPDATE_TEXT,
   WELCOME_AUTOMATION_DRAFT,
   WELCOME_TEXT,
+  draftsFor,
 } from "./quickenrol-drafts";
 
 const customerText = [
   WELCOME_TEXT,
   FEE_FOLLOW_UP_TEXT,
   ADMISSION_REMINDER_TEXT,
+  UNIVERSITY_UPDATE_TEXT,
   JSON.stringify(COURSE_ENQUIRY_FLOW_DRAFT.nodes),
 ].join("\n");
 
@@ -63,6 +66,13 @@ describe("QuickEnrol drafts", () => {
   it("make no job promise and quote no fee or date", () => {
     expect(customerText).not.toMatch(/\bjob|placement|salary|guarantee/i);
     expect(customerText).not.toMatch(/\d|₹/);
+  });
+
+  it("show on the Flows and Broadcasts pages", () => {
+    expect([...draftsFor("flows"), ...draftsFor("broadcasts")].map((d) => d.slug)).toEqual([
+      "welcome", "quickenrol_course_enquiry", "fee_follow_up", "admission_reminder", "university_update",
+    ]);
+    expect(draftsFor("flows")[1].messages).toHaveLength(4);
   });
 
   it("keep the AI guardrails", () => {

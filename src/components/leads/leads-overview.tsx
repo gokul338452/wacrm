@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { LeadCard } from '@/components/leads/lead-card';
 import { LeadDialog } from '@/components/leads/lead-dialog';
+import { MarkAttendance, TeamToday } from '@/components/team/team-days';
 import { useAuth } from '@/hooks/use-auth';
 import { useLeads } from '@/hooks/use-leads';
 import { istDay } from '@/lib/ist';
@@ -35,7 +36,7 @@ function TodayTotal({ title, hint, today, total, href }: { title: string; hint: 
 }
 
 export function LeadsOverview() {
-  const { profile } = useAuth();
+  const { profile, accountRole } = useAuth();
   const { leads, failed, reload, sources, reasons, staff, isAdmin } = useLeads();
   const [openId, setOpenId] = useState<string | null>(null);
   const [changes, setChanges] = useState<{ total: number; today: number } | null>(null);
@@ -59,6 +60,7 @@ export function LeadsOverview() {
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-bold tracking-tight">Hi, {profile?.full_name?.trim().split(/\s+/)[0] || 'there'}</h1>
+      {accountRole && !isAdmin && <MarkAttendance />}
       {failed && !leads && <button className="text-sm text-destructive underline" onClick={() => void reload()}>Could not load leads. Try again</button>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
         {tiles.map((t) => (
@@ -98,6 +100,7 @@ export function LeadsOverview() {
           <ul className="space-y-1.5 text-sm">{admissions.map(([name, count]) => <li key={name} className={cn('flex justify-between gap-2', name === 'Not recorded' && 'text-muted-foreground')}><span className="truncate">{name}</span><span className="font-semibold tabular-nums">{count}</span></li>)}</ul>
         </Panel>
       </div>
+      {isAdmin && <Panel title="Team today" href="/attendance" link="See attendance"><TeamToday staff={staff} /></Panel>}
       {due.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-sm font-semibold">Follow-ups due today or overdue</h2>

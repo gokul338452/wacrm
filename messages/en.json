@@ -21,6 +21,8 @@
     "primaryNav": "Primary",
     "leads": "Leads",
     "activity": "Activity",
+    "attendance": "Attendance",
+    "updates": "Daily updates",
     "followUps": "Follow-ups",
     "dashboard": "Dashboard",
     "inbox": "Inbox",
@@ -49,6 +51,8 @@
   "Header": {
     "leads": "Leads",
     "activity": "Activity",
+    "attendance": "Attendance",
+    "updates": "Daily updates",
     "flows": "Flows",
     "followUps": "Follow-ups",
     "dashboard": "Dashboard",

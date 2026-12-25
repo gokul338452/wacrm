@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { DraftList } from "@/components/drafts/draft-list";
 import { cn } from "@/lib/utils";
 
 /**
@@ -243,6 +244,8 @@ export default function FlowsPage() {
           ))}
         </div>
       )}
+
+      <DraftList page="flows" />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         {/* `sm:max-w-4xl` not `max-w-4xl` — shadcn's DialogContent has

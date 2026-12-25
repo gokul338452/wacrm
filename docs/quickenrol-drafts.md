@@ -2,8 +2,8 @@
 
 Every draft here is **inactive**. The text lives in
 [`src/lib/drafts/quickenrol-drafts.ts`](../src/lib/drafts/quickenrol-drafts.ts).
-Nothing in the app loads that file, so the drafts do not appear in the CRM
-screens and cannot send anything. An admin has to review the wording and create
+The Flows and Broadcasts pages show them for review with sending switched off,
+and Daily updates uses the university update wording. None can send anything. An admin has to review the wording and create
 the real item by hand.
 
 Rules for all drafts: Malayalam and English, UG/PG only, no job promise, and no
@@ -15,6 +15,7 @@ fees or dates. A counsellor confirms those.
 | Course enquiry | Flow | `status: "draft"`, manual trigger |
 | Fee follow-up | Broadcast text | `status: "draft"`, no audience or schedule |
 | Admission reminder | Message text | `status: "draft"` |
+| University update | Broadcast text | `status: "draft"`, filled in per lead on Daily updates |
 | AI agent | AI prompt | `is_active: false`, `auto_reply_enabled: false` |
 
 ## Text

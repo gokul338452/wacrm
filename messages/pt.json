@@ -21,6 +21,8 @@
     "primaryNav": "Principal",
     "leads": "Leads",
     "activity": "Atividade",
+    "attendance": "Presença",
+    "updates": "Atualizações diárias",
     "followUps": "Acompanhamentos",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
@@ -49,6 +51,8 @@
   "Header": {
     "leads": "Leads",
     "activity": "Atividade",
+    "attendance": "Presença",
+    "updates": "Atualizações diárias",
     "flows": "Fluxos",
     "followUps": "Acompanhamentos",
     "dashboard": "Painel",

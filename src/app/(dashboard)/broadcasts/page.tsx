@@ -18,6 +18,7 @@ import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { getBroadcastStatus } from '@/lib/broadcast-status';
 import { useTranslations } from 'next-intl';
+import { DraftList } from '@/components/drafts/draft-list';
 import { formatDate } from '@/lib/ist';
 
 /**
@@ -288,6 +289,8 @@ export default function BroadcastsPage() {
           </Table>
         </div>
       )}
+
+      <DraftList page="broadcasts" />
     </div>
   );
 }

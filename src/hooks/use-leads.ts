@@ -6,7 +6,7 @@ import { fetchAllPages } from '@/lib/supabase/paged-query';
 import { useAuth } from '@/hooks/use-auth';
 import type { Lead } from '@/lib/leads/leads';
 
-export interface Named { id: string; name: string }
+export interface Named { id: string; name: string; role?: string }
 
 /** Records that Call or WhatsApp was tapped. The link itself opens either way. */
 export function logContact(leadId: string, kind: 'call' | 'whatsapp') {
@@ -48,7 +48,7 @@ export function useLeads() {
     );
     void fetch('/api/account/members', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d) => setStaff((d.members ?? []).map((m: { user_id: string; full_name: string | null; email?: string }) => ({ id: m.user_id, name: m.full_name || m.email || 'Staff' }))))
+      .then((d) => setStaff((d.members ?? []).map((m: { user_id: string; full_name: string | null; email?: string; role?: string }) => ({ id: m.user_id, name: m.full_name || m.email || 'Staff', role: m.role }))))
       .catch(() => {});
     const later = () => {
       if (timer.current) window.clearTimeout(timer.current);

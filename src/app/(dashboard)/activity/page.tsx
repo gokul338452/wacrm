@@ -17,6 +17,7 @@ const KINDS: { id: string; label: string; actions: string[] }[] = [
   { id: 'admission', label: 'Admissions', actions: ['admission_recorded'] },
   { id: 'followup', label: 'Follow-ups, calls and WhatsApp', actions: ['followup_set', 'followup_cleared', 'followup_limit_override', 'call_opened', 'whatsapp_opened'] },
   { id: 'assign', label: 'Assignment', actions: ['lead_assigned', 'lead_unassigned'] },
+  { id: 'forms', label: 'Student forms and links', actions: ['link_generated', 'link_revoked', 'form_submitted'] },
   { id: 'lead', label: 'Lead created, edited or removed', actions: ['lead_created', 'details_updated', 'lead_disabled', 'lead_enabled', 'lead_moved_to_trash', 'lead_restored'] },
 ];
 

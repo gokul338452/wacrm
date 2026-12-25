@@ -1,4 +1,5 @@
 import { addDays, formatDate, istDay, istMoment, istTime } from '@/lib/ist';
+import { FORM_LABEL, isFormKind } from './forms';
 
 export { formatDate };
 
@@ -138,9 +139,10 @@ export interface LeadActivity {
   id: string; lead_id: string; action: string; actor_name: string | null; created_at: string;
   details: { from?: string; to?: string; text?: string; count?: number; kind?: string };
 }
+const formLabel = (kind?: string) => (kind && isFormKind(kind) ? FORM_LABEL[kind] : 'Student form');
 const label = (v?: string) => (v ? STATUSES.find((s) => s.id === v)?.label ?? STAGES[v]?.label ?? v : '');
 export function describeActivity(a: Pick<LeadActivity, 'action' | 'details'>): string {
-  const { from, to, text, count } = a.details ?? {};
+  const { from, to, text, count, kind } = a.details ?? {};
   switch (a.action) {
     case 'lead_created': return 'Lead created';
     case 'status_changed': return `Status: ${from ? `${label(from)} to ` : ''}${label(to)}`;
@@ -154,6 +156,9 @@ export function describeActivity(a: Pick<LeadActivity, 'action' | 'details'>): s
     case 'lead_unassigned': return 'Unassigned';
     case 'call_opened': return 'Call started from the CRM';
     case 'whatsapp_opened': return 'WhatsApp opened from the CRM';
+    case 'link_generated': return `${formLabel(kind)} link generated`;
+    case 'link_revoked': return `${formLabel(kind)} link cancelled`;
+    case 'form_submitted': return `${formLabel(kind)} form received`;
     case 'details_updated': return 'Details updated';
     case 'lead_disabled': return 'Lead disabled';
     case 'lead_enabled': return 'Lead enabled';

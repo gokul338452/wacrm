@@ -14,6 +14,7 @@ import { istDay } from '@/lib/ist';
 import { Field, Pick } from './fields';
 import { FollowUpPicker } from './follow-up-picker';
 import { HoldButton } from './hold-button';
+import { LeadLinks } from './lead-links';
 import { LeadTimeline } from './lead-timeline';
 
 const EDITABLE = ['name', 'phone', 'phone2', 'email', 'course', 'university', 'location', 'source_id', 'status', 'stage', 'lost_reason_id', 'assigned_to', 'next_followup', 'note', 'wants_loan', 'admission_by'] as const;
@@ -157,6 +158,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
             <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-foreground">{formatDate(at)}</dd></div>
           ))}
         </dl>
+        {!lead.disabled && !lead.deleted_at && <LeadLinks leadId={lead.id} onChange={() => setContacts((n) => n + 1)} />}
         <LeadTimeline lead={lead} version={contacts} />
         {isAdmin && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">

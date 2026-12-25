@@ -13,6 +13,8 @@ const tablesWithoutDomainData = new Set([
   "profiles",
   "account_invitations",
   "member_presence",
+  // Written as soon as anyone opens the CRM, so counting it would block every new member.
+  "staff_usage",
   "pending_message_statuses",
 ]);
 

@@ -1,9 +1,9 @@
 /**
  * QuickEnrol Education message drafts (Malayalam + English).
  *
- * Reference data only. Nothing imports this module at runtime: no engine,
- * route or seed script reads it, so none of it can be sent by accident.
- * Every draft is inactive. An admin reviews the wording and creates the real
+ * Shown for review on the Flows and Broadcasts pages, and used as the wording
+ * on the Daily updates page. No engine, route or seed script reads it, so none
+ * of it can be sent by accident. Every draft is inactive. An admin reviews the wording and creates the real
  * automation, flow, template or AI prompt by hand. See docs/quickenrol-drafts.md.
  *
  * Content rules: UG/PG courses only, no job promise, no fees or dates.
@@ -23,6 +23,11 @@ export const FEE_FOLLOW_UP_TEXT =
 export const ADMISSION_REMINDER_TEXT =
   "Admission formalities pending aanu. Documents ready aano? Counsellor help cheyyum.\n\n" +
   "Your admission formalities are pending. Are your documents ready? Our counsellor will help you.";
+
+/** Filled in per lead on the Daily updates page. */
+export const UNIVERSITY_UPDATE_TEXT =
+  "Namaskaram {name}, {university}-yile {course} course-ne kurichulla puthiya vivarangal njangalude counsellor paranju tharum. Ariyaan thalparyam undo?\n\n" +
+  "Hello {name}, our counsellor can share the latest update about {course} at {university}. Would you like to know more?";
 
 /** Automation draft: `automations.is_active` stays false. */
 export const WELCOME_AUTOMATION_DRAFT: {
@@ -127,7 +132,28 @@ export const MESSAGE_DRAFTS = [
     is_active: false,
     text: ADMISSION_REMINDER_TEXT,
   },
+  {
+    slug: "university_update",
+    kind: "broadcast",
+    name: "QuickEnrol university update (draft)",
+    status: "draft",
+    is_active: false,
+    text: UNIVERSITY_UPDATE_TEXT,
+  },
 ] as const;
+
+/** The drafts as one list per page, with every message a student would read. */
+export function draftsFor(page: "flows" | "broadcasts"): { slug: string; name: string; messages: string[] }[] {
+  if (page === "broadcasts") return MESSAGE_DRAFTS.map((d) => ({ slug: d.slug, name: d.name, messages: [d.text] }));
+  const flowText = COURSE_ENQUIRY_FLOW_DRAFT.nodes.flatMap((n) => {
+    const c = n.config as { prompt_text?: string; text?: string };
+    return c.prompt_text ?? c.text ?? [];
+  });
+  return [
+    { slug: "welcome", name: WELCOME_AUTOMATION_DRAFT.name, messages: [WELCOME_TEXT] },
+    { slug: COURSE_ENQUIRY_FLOW_DRAFT.slug, name: COURSE_ENQUIRY_FLOW_DRAFT.name, messages: flowText },
+  ];
+}
 
 /** AI agent draft: both switches in `ai_configs` stay off. */
 export const AI_AGENT_DRAFT = {
