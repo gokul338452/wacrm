@@ -1,37 +1,41 @@
 # QuickEnrol drafts and roles
 
-Every draft here is **inactive**. The text lives in
-[`src/lib/drafts/quickenrol-drafts.ts`](../src/lib/drafts/quickenrol-drafts.ts).
-The Flows and Broadcasts pages show them for review with sending switched off,
-and Daily updates uses the university update wording. None can send anything. An admin has to review the wording and create
-the real item by hand.
+Everything here is **inactive**. The text lives in
+[`src/lib/drafts/quickenrol-drafts.ts`](../src/lib/drafts/quickenrol-drafts.ts),
+which also fills the starter templates on the Automations and Flows pages. A
+template only pre-fills the builder, and what an admin saves starts OFF.
+Deploying does not change automations already saved in an account. Edit those on
+the Automations page.
 
-Rules for all drafts: Malayalam and English, UG/PG only, no job promise, and no
-fees or dates. A counsellor confirms those.
+Rules for all wording: Malayalam and English, UG/PG only, no job promise, no
+fees or dates, and fees only from the university's official portal. The welcome
+is in the first message only. No other message greets or uses an honorific. The
+name is used once, in message 3. A person handles payment and documents.
 
-| Draft | Type | State |
+| Item | Where | State |
 | --- | --- | --- |
-| Welcome | Automation | `is_active: false` |
-| Course enquiry | Flow | `status: "draft"`, manual trigger |
-| Fee follow-up | Broadcast text | `status: "draft"`, no audience or schedule |
-| Admission reminder | Message text | `status: "draft"` |
-| University update | Broadcast text | `status: "draft"`, filled in per lead on Daily updates |
+| Welcome / Enquiry (messages 1 to 4) | Flow template | saved as `draft` |
+| Welcome Message (messages 1 and 2, then a counsellor) | Automation template | saved OFF |
+| Follow-up Reminder (4 hours, next day) | Automation template | saved OFF |
+| Out of Office, Lead Qualifier | Automation templates | saved OFF |
+| Course enquiry | Flow draft for review | `status: "draft"`, manual trigger |
+| Fee follow-up, Admission reminder | Text drafts | `status: "draft"` |
+| University update | Text draft | filled in per lead on Daily updates |
 | AI agent | AI prompt | `is_active: false`, `auto_reply_enabled: false` |
 
-## Text
+## What the engines can and cannot do
 
-**Welcome:** Namaskaram, QuickEnrol-ilekku swagatham. Ethu course aanu
-nokkunnathu? UG / PG?
-
-**Course enquiry:** asks qualification, preferred course, then online or
-distance. It ends by saying a counsellor will confirm eligibility and fees, and
-hands over to a person.
-
-**Fee follow-up:** Fee details counsellor confirm cheyyum. Ningalkku suitable
-time eppozhanu?
-
-**Admission reminder:** Admission formalities pending aanu. Documents ready
-aano? Counsellor help cheyyum.
+- Only a **flow** can wait for a typed reply and save it, so messages 1 to 4 are
+  a flow and the name is `{{vars.name}}`. `{{name}}` is not a variable and
+  renders blank. Automations have no name variable.
+- Only an **automation** can wait for hours, so the follow-ups are an automation.
+  It is a timer: it **cannot tell whether the customer replied**, and would send
+  to everyone. Do not switch it on until that is supported.
+- The next-day message is set 19 hours after the first follow-up (23 hours after
+  the first message), because WhatsApp refuses free text after 24 hours.
+- Waits need something to call `/api/automations/cron` on a schedule.
+- Use the Welcome / Enquiry flow **or** the Welcome Message automation, never
+  both, or messages 1 and 2 go out twice.
 
 **AI agent:** same rules. Hands over to a person on payment, documents or anger.
 Never collects Aadhaar, bank details or OTPs. Never promises a job.

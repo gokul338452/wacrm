@@ -4,28 +4,33 @@ import { AUTOMATION_TEMPLATES } from "@/lib/automations/templates";
 import { listFlowTemplates } from "@/lib/flows/templates";
 import { validateFlowForActivation } from "@/lib/flows/validate";
 import {
-  ADMISSION_REMINDER_TEXT,
   AI_AGENT_DRAFT,
+  ASK_COURSE_TEXT,
   COURSE_ENQUIRY_FLOW_DRAFT,
-  FEE_FOLLOW_UP_TEXT,
   MESSAGE_DRAFTS,
-  UNIVERSITY_UPDATE_TEXT,
-  WELCOME_AUTOMATION_DRAFT,
   WELCOME_TEXT,
   draftsFor,
 } from "./quickenrol-drafts";
 
-const customerText = [
-  WELCOME_TEXT,
-  FEE_FOLLOW_UP_TEXT,
-  ADMISSION_REMINDER_TEXT,
-  UNIVERSITY_UPDATE_TEXT,
-  JSON.stringify(COURSE_ENQUIRY_FLOW_DRAFT.nodes),
-].join("\n");
+/** Text in a node config, without the internal ids. */
+const strings = (v: unknown): string[] =>
+  typeof v === "string"
+    ? [v]
+    : v && typeof v === "object"
+      ? Object.entries(v).flatMap(([k, x]) => (/_key$|_id$/.test(k) ? [] : strings(x)))
+      : [];
+
+const automationText = Object.values(AUTOMATION_TEMPLATES).flatMap((x) =>
+  x.steps.filter((st) => st.step_type === "send_message").map((st) => (st.step_config as { text: string }).text),
+);
+const flowText = [...listFlowTemplates(), COURSE_ENQUIRY_FLOW_DRAFT].flatMap((x) =>
+  x.nodes.filter((n) => n.node_type !== "handoff").flatMap((n) => strings(n.config)),
+);
+/** Every message a customer could read, from every template and draft. */
+const messages = [...automationText, ...flowText, ...MESSAGE_DRAFTS.map((d) => d.text)];
 
 describe("QuickEnrol drafts", () => {
   it("are all inactive", () => {
-    expect(WELCOME_AUTOMATION_DRAFT.is_active).toBe(false);
     expect(COURSE_ENQUIRY_FLOW_DRAFT.status).toBe("draft");
     expect(COURSE_ENQUIRY_FLOW_DRAFT.trigger_type).toBe("manual");
     for (const d of MESSAGE_DRAFTS) {
@@ -36,12 +41,39 @@ describe("QuickEnrol drafts", () => {
     expect(AI_AGENT_DRAFT.auto_reply_enabled).toBe(false);
   });
 
-  it("are not offered in the one-click template galleries", () => {
-    const names = [
-      ...Object.values(AUTOMATION_TEMPLATES).map((x) => x.name),
-      ...listFlowTemplates().map((x) => x.name),
-    ];
-    expect(names.filter((n) => n.includes("QuickEnrol"))).toEqual([]);
+  it("send the approved welcome / enquiry chat word for word", () => {
+    const flow = listFlowTemplates().find((x) => x.slug === "lead_capture")!;
+    expect(flow.nodes.map((n) => n.node_type)).toEqual([
+      "start", "send_message", "collect_input", "collect_input", "send_message", "handoff",
+    ]);
+    expect(draftsFor("flows")[0].messages).toEqual([
+      "Welcome to QuickEnrol Education! Online & Distance UG/PG admission support ആണ് ഞങ്ങൾ നൽകുന്നത്.",
+      "Name ഒന്ന് പറയാമോ?",
+      "{{vars.name}}, qualification എന്താണ്? ഏത് course ആണ് നോക്കുന്നത് — UG ആണോ PG ആണോ? Course name പറഞ്ഞാൽ അതിനനുസരിച്ച് details share ചെയ്യാം.",
+      "Course confirm ചെയ്ത ശേഷം university-യുടെ official portal-ൽ നിന്നുള്ള brochure / fee details മാത്രം share ചെയ്യും. Official portal-ൽ confirm ചെയ്യാതെ fee പറയില്ല.",
+    ]);
+  });
+
+  it("time the follow-ups at 4 hours and the next day, inside the 24-hour window", () => {
+    expect(AUTOMATION_TEMPLATES.follow_up_reminder.steps.map((x) => x.step_config)).toEqual([
+      { amount: 4, unit: "hours" },
+      { text: "Course സംബന്ധിച്ച് എന്തെങ്കിലും doubt ഉണ്ടോ? Qualification / course details പറഞ്ഞാൽ admission details check ചെയ്ത് പറയാം." },
+      { amount: 19, unit: "hours" },
+      { text: "Admission details / fee details അറിയണമെങ്കിൽ course name പറയൂ. Official university portal-ൽ നിന്ന് confirm ചെയ്ത details share ചെയ്യാം." },
+    ]);
+  });
+
+  it("never greet or use an honorific, and welcome only in the first message", () => {
+    expect(messages.length).toBeGreaterThan(20);
+    for (const m of messages) {
+      expect(m).not.toMatch(/\b(namaskaram|hi|hello|hey|dear|sir|madam|thangal)\b|നമസ്കാരം|താങ്കൾ/i);
+      if (m !== WELCOME_TEXT) expect(m).not.toMatch(/welcome|swagatham/i);
+    }
+  });
+
+  it("use the name once, and never in an automation, which cannot collect it", () => {
+    expect(new Set(messages.filter((m) => /\{\{?\s*(vars\.)?name/.test(m)))).toEqual(new Set([ASK_COURSE_TEXT]));
+    expect(automationText.join()).not.toContain("{{");
   });
 
   it("have a valid structure for an admin to build from", () => {
@@ -53,26 +85,26 @@ describe("QuickEnrol drafts", () => {
       })),
     );
     expect(issues.filter((i) => i.severity === "error")).toEqual([]);
-    expect(
-      validateStepsForActivation(
-        WELCOME_AUTOMATION_DRAFT.steps.map((s) => ({
-          step_type: s.step_type,
-          step_config: { ...s.step_config },
-        })),
-      ),
-    ).toEqual([]);
+    for (const x of Object.values(AUTOMATION_TEMPLATES)) {
+      expect(validateStepsForActivation(x.steps.map((st) => ({ step_type: st.step_type, step_config: { ...st.step_config } })))).toEqual([]);
+    }
+    for (const x of listFlowTemplates()) {
+      const found = validateFlowForActivation({ ...x, trigger_config: { ...x.trigger_config } }, x.nodes.map((n) => ({ ...n, config: n.config as Record<string, unknown> })));
+      expect(found.filter((i) => i.severity === "error")).toEqual([]);
+    }
   });
 
   it("make no job promise and quote no fee or date", () => {
-    expect(customerText).not.toMatch(/\bjob|placement|salary|guarantee/i);
-    expect(customerText).not.toMatch(/\d|₹/);
+    expect(messages.join("\n")).not.toMatch(/\bjob|placement|salary|guarantee/i);
+    // "1) 2) 3)" number the Lead Qualifier questions.
+    expect(messages.join("\n").replace(/\b[123]\) /g, "")).not.toMatch(/\d|₹|\$/);
   });
 
   it("show on the Flows and Broadcasts pages", () => {
     expect([...draftsFor("flows"), ...draftsFor("broadcasts")].map((d) => d.slug)).toEqual([
-      "welcome", "quickenrol_course_enquiry", "fee_follow_up", "admission_reminder", "university_update",
+      "welcome", "follow_up", "quickenrol_course_enquiry", "fee_follow_up", "admission_reminder", "university_update",
     ]);
-    expect(draftsFor("flows")[1].messages).toHaveLength(4);
+    expect(draftsFor("flows")[2].messages).toHaveLength(4);
   });
 
   it("keep the AI guardrails", () => {

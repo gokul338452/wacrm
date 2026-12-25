@@ -2512,24 +2512,20 @@
   "StarterAutomations": {
     "welcome_message": {
       "name": "Mensagem de boas-vindas",
-      "description": "Responda automaticamente a novos contatos com uma saudação.",
-      "text": "Olá! 👋 Obrigado por entrar em contato. Responderemos em breve."
+      "description": "Dá as boas-vindas a um novo contato, pergunta o nome e atribui um consultor."
     },
     "out_of_office": {
       "name": "Fora do expediente",
-      "description": "Responda automaticamente fora do horário para que ninguém fique esperando.",
-      "text": "Obrigado pela sua mensagem! Nosso horário de atendimento é das 9h às 18h. Estamos fora do expediente e responderemos assim que o atendimento for retomado."
+      "description": "Responda automaticamente fora do horário para que ninguém fique esperando."
     },
     "lead_qualifier": {
       "name": "Qualificador de leads",
       "description": "Faça perguntas de qualificação para filtrar leads recebidos.",
-      "keywords": "preço,orçamento,comprar",
-      "text": "Ótimo — será um prazer ajudar com os preços! Uma pergunta rápida: quantas licenças, aproximadamente, você precisa?"
+      "keywords": "course,admission,fee,fees,MBA,BBA,BCA,MCA,degree,PG,UG"
     },
     "follow_up_reminder": {
       "name": "Lembrete de acompanhamento",
-      "description": "Envie um lembrete se o contato não responder em 24 horas.",
-      "text": "Passando para saber — ficou com mais alguma dúvida? Estamos à disposição!"
+      "description": "Envia um acompanhamento 4 horas após a primeira mensagem e outro no dia seguinte."
     }
   },
   "StarterFlows": {
@@ -2537,7 +2533,7 @@
       "name": "Menu de boas-vindas",
       "description": "Cumprimente clientes que digitam uma palavra-chave e encaminhe-os ao agente certo conforme sejam novos ou já clientes.",
       "keywords": "suporte,ajuda,oi",
-      "text": "Olá! 👋 Bem-vindo ao suporte. Você já é cliente ou é novo por aqui?",
+      "text": "Você já é cliente ou é novo por aqui?",
       "footer": "Toque em um botão abaixo para continuar.",
       "existingButton": "Já sou cliente",
       "newButton": "Sou novo cliente",
@@ -2556,19 +2552,14 @@
       "refundsRow": "Política de reembolso",
       "otherSection": "Outros",
       "humanRow": "Falar com um atendente",
-      "hoursAnswer": "Atendemos de segunda a sexta, das 9h às 18h (horário local). Aos fins de semana, o suporte é limitado a casos urgentes.",
-      "pricingAnswer": "Nossos preços começam em US$ 9/mês. Acesse https://example.com/pricing para ver todos os detalhes.",
-      "refundsAnswer": "Reembolsos são aceitos em até 30 dias após a compra. Responda com o número do seu pedido e nós o processaremos.",
+      "hoursAnswer": "Working hours-il counsellor reply cheyyum. Course-um qualification-um ivide ayachu vekkamo?",
+      "pricingAnswer": "Fee details official university portal-ൽ നിന്ന് confirm ചെയ്ത ശേഷം share ചെയ്യാം. Course name പറയാമോ?",
+      "refundsAnswer": "Refund / payment കാര്യങ്ങൾ counsellor നേരിട്ട് പറയും.",
       "humanNote": "O cliente pediu para falar com um atendente pelo bot de perguntas frequentes."
     },
     "lead_capture": {
-      "name": "Captura de leads",
-      "description": "Cumprimente quem entra em contato pela primeira vez, colete nome + e-mail + empresa e transfira para vendas com as respostas na nota.",
-      "intro": "Bem-vindo! 👋 Vou fazer algumas perguntas rápidas para direcionar você à pessoa certa.",
-      "askName": "Qual é o seu nome?",
-      "askEmail": "Obrigado, {name}! Qual é o seu e-mail profissional?",
-      "askCompany": "Quase lá — qual é o nome da sua empresa?",
-      "handoffNote": "Novo lead — nome={name}, e-mail={email}, empresa={company}."
+      "name": "Boas-vindas / consulta",
+      "description": "Dá as boas-vindas, pergunta nome, formação e curso, e transfere para um consultor."
     }
   },
   "LibErrors": {

@@ -20,7 +20,7 @@ describe('daily university updates', () => {
     expect(updatesFor([lead(1, { status: 'interested' }), lead(2, { status: 'admission_done' }), lead(3, { disabled: true }), lead(4, { deleted_at: '2026-12-01' }), lead(5, { stage: 'wrong_number' })], '2026-12-25')).toEqual([]);
   });
   it('fills every placeholder, also when details are missing', () => {
-    expect(updateText({ name: 'Anu', university: 'GLA University', course: 'MBA' })).toMatch(/Anu[\s\S]*MBA[\s\S]*GLA University/);
-    expect(updateText({ name: null, university: null, course: null })).not.toMatch(/[{}]|null/);
+    expect(updateText({ university: 'GLA University', course: 'MBA' })).toMatch(/GLA University[\s\S]*MBA/);
+    expect(updateText({ university: null, course: null })).not.toMatch(/[{}]|null/);
   });
 });

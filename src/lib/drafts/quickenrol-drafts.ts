@@ -1,48 +1,82 @@
 /**
- * QuickEnrol Education message drafts (Malayalam + English).
+ * QuickEnrol Education customer wording (Malayalam + English).
  *
- * Shown for review on the Flows and Broadcasts pages, and used as the wording
- * on the Daily updates page. No engine, route or seed script reads it, so none
- * of it can be sent by accident. Every draft is inactive. An admin reviews the wording and creates the real
- * automation, flow, template or AI prompt by hand. See docs/quickenrol-drafts.md.
+ * The one source for the starter automation and flow templates, the review
+ * cards on the Flows and Broadcasts pages, and the Daily updates page. A
+ * template only pre-fills the builder: what an admin saves starts OFF, and
+ * nothing here can send by itself. See docs/quickenrol-drafts.md.
  *
- * Content rules: UG/PG courses only, no job promise, no fees or dates.
+ * Content rules: UG/PG courses only, no job promise, no fees or dates. The
+ * welcome is in WELCOME_TEXT only. No other message greets, uses an honorific,
+ * or (apart from ASK_COURSE_TEXT) uses the person's name.
  */
 
-import type { AutomationTriggerType, SendMessageStepConfig } from "@/types";
 import type { FlowTemplate } from "@/lib/flows/templates";
 
 export const WELCOME_TEXT =
-  "Namaskaram, QuickEnrol-ilekku swagatham. Ethu course aanu nokkunnathu? UG / PG?\n\n" +
-  "Hello, welcome to QuickEnrol. Which course are you looking for? UG / PG?";
+  "Welcome to QuickEnrol Education! Online & Distance UG/PG admission support ആണ് ഞങ്ങൾ നൽകുന്നത്.";
+
+export const ASK_NAME_TEXT = "Name ഒന്ന് പറയാമോ?";
+
+/**
+ * Flows only: `collect_input` saves the typed name as `vars.name`. The
+ * automation engine has no typed-reply step, so there it would render blank.
+ */
+export const ASK_COURSE_TEXT =
+  "{{vars.name}}, qualification എന്താണ്? ഏത് course ആണ് നോക്കുന്നത് — UG ആണോ PG ആണോ? Course name പറഞ്ഞാൽ അതിനനുസരിച്ച് details share ചെയ്യാം.";
+
+export const BROCHURE_TEXT =
+  "Course confirm ചെയ്ത ശേഷം university-യുടെ official portal-ൽ നിന്നുള്ള brochure / fee details മാത്രം share ചെയ്യും. Official portal-ൽ confirm ചെയ്യാതെ fee പറയില്ല.";
+
+export const FOLLOW_UP_4H_TEXT =
+  "Course സംബന്ധിച്ച് എന്തെങ്കിലും doubt ഉണ്ടോ? Qualification / course details പറഞ്ഞാൽ admission details check ചെയ്ത് പറയാം.";
+
+export const FOLLOW_UP_NEXT_DAY_TEXT =
+  "Admission details / fee details അറിയണമെങ്കിൽ course name പറയൂ. Official university portal-ൽ നിന്ന് confirm ചെയ്ത details share ചെയ്യാം.";
+
+export const OUT_OF_OFFICE_TEXT =
+  "Message kitti, nanni. Ippol office time alla. Working hours-il counsellor reply cheyyum. Course-um qualification-um ivide ayachu vekkamo?";
+
+export const LEAD_QUALIFIER_TEXT =
+  "Course details parayam. 1) Qualification enthaanu? 2) Ethu course aanu vendathu? 3) Online aano Distance aano prefer cheyyunnathu?";
 
 export const FEE_FOLLOW_UP_TEXT =
-  "Fee details counsellor confirm cheyyum. Ningalkku suitable time eppozhanu?\n\n" +
-  "Our counsellor will confirm the fee details. What time suits you?";
+  "Fee details counsellor confirm cheythittundu. Ningalkku discuss cheyyan suitable time eppozhanu? Call cheyyamo?";
 
 export const ADMISSION_REMINDER_TEXT =
-  "Admission formalities pending aanu. Documents ready aano? Counsellor help cheyyum.\n\n" +
-  "Your admission formalities are pending. Are your documents ready? Our counsellor will help you.";
+  "Admission formalities pending aanu. Documents ready aano? Enthenkilum doubt undenkil counsellor help cheyyum.";
 
 /** Filled in per lead on the Daily updates page. */
 export const UNIVERSITY_UPDATE_TEXT =
-  "Namaskaram {name}, {university}-yile {course} course-ne kurichulla puthiya vivarangal njangalude counsellor paranju tharum. Ariyaan thalparyam undo?\n\n" +
-  "Hello {name}, our counsellor can share the latest update about {course} at {university}. Would you like to know more?";
+  "{university}-yile {course} course-ne kurichulla puthiya vivarangal njangalude counsellor paranju tharum. Ariyaan thalparyam undo?\n\n" +
+  "Our counsellor can share the latest update about {course} at {university}. Would you like to know more?";
 
-/** Automation draft: `automations.is_active` stays false. */
-export const WELCOME_AUTOMATION_DRAFT: {
-  name: string;
-  is_active: false;
-  trigger_type: AutomationTriggerType;
-  trigger_config: Record<string, never>;
-  steps: { step_type: "send_message"; step_config: SendMessageStepConfig }[];
-} = {
-  name: "QuickEnrol welcome (draft)",
-  is_active: false,
-  trigger_type: "first_inbound_message",
-  trigger_config: {},
-  steps: [{ step_type: "send_message", step_config: { text: WELCOME_TEXT } }],
-};
+/**
+ * Msg 1 to 4 as a flow, which waits for each typed reply. Cloned as
+ * `flows.status = "draft"`; it runs only after an admin activates it.
+ */
+export const WELCOME_ENQUIRY_NODES: FlowTemplate["nodes"] = [
+  { node_key: "start", node_type: "start", config: { next_node_key: "welcome" } },
+  { node_key: "welcome", node_type: "send_message", config: { text: WELCOME_TEXT, next_node_key: "ask_name" } },
+  {
+    node_key: "ask_name",
+    node_type: "collect_input",
+    config: { prompt_text: ASK_NAME_TEXT, var_key: "name", next_node_key: "ask_course" },
+  },
+  {
+    node_key: "ask_course",
+    node_type: "collect_input",
+    config: { prompt_text: ASK_COURSE_TEXT, var_key: "course", next_node_key: "brochure" },
+  },
+  { node_key: "brochure", node_type: "send_message", config: { text: BROCHURE_TEXT, next_node_key: "handoff" } },
+  {
+    node_key: "handoff",
+    node_type: "handoff",
+    config: {
+      note: "Course enquiry. The name, qualification and course are in the chat. Share brochure and fees only from the university's official portal. A person handles payment and documents.",
+    },
+  },
+];
 
 /** Flow draft: `flows.status` stays "draft"; the manual trigger never self-starts. */
 export const COURSE_ENQUIRY_FLOW_DRAFT: FlowTemplate & { status: "draft" } = {
@@ -142,16 +176,21 @@ export const MESSAGE_DRAFTS = [
   },
 ] as const;
 
-/** The drafts as one list per page, with every message a student would read. */
-export function draftsFor(page: "flows" | "broadcasts"): { slug: string; name: string; messages: string[] }[] {
-  if (page === "broadcasts") return MESSAGE_DRAFTS.map((d) => ({ slug: d.slug, name: d.name, messages: [d.text] }));
-  const flowText = COURSE_ENQUIRY_FLOW_DRAFT.nodes.flatMap((n) => {
+/** Every message a customer would read in a flow, in order. */
+function flowMessages(nodes: FlowTemplate["nodes"]): string[] {
+  return nodes.flatMap((n) => {
     const c = n.config as { prompt_text?: string; text?: string };
     return c.prompt_text ?? c.text ?? [];
   });
+}
+
+/** The drafts as one list per page, with every message a student would read. */
+export function draftsFor(page: "flows" | "broadcasts"): { slug: string; name: string; messages: string[] }[] {
+  if (page === "broadcasts") return MESSAGE_DRAFTS.map((d) => ({ slug: d.slug, name: d.name, messages: [d.text] }));
   return [
-    { slug: "welcome", name: WELCOME_AUTOMATION_DRAFT.name, messages: [WELCOME_TEXT] },
-    { slug: COURSE_ENQUIRY_FLOW_DRAFT.slug, name: COURSE_ENQUIRY_FLOW_DRAFT.name, messages: flowText },
+    { slug: "welcome", name: "QuickEnrol welcome / enquiry (draft)", messages: flowMessages(WELCOME_ENQUIRY_NODES) },
+    { slug: "follow_up", name: "QuickEnrol no-reply follow-ups (draft)", messages: [FOLLOW_UP_4H_TEXT, FOLLOW_UP_NEXT_DAY_TEXT] },
+    { slug: COURSE_ENQUIRY_FLOW_DRAFT.slug, name: COURSE_ENQUIRY_FLOW_DRAFT.name, messages: flowMessages(COURSE_ENQUIRY_FLOW_DRAFT.nodes) },
   ];
 }
 

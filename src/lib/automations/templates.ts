@@ -5,6 +5,14 @@ import type {
   AutomationTriggerType,
 } from '@/types'
 import { getT } from '@/lib/i18n/translate'
+import {
+  ASK_NAME_TEXT,
+  FOLLOW_UP_4H_TEXT,
+  FOLLOW_UP_NEXT_DAY_TEXT,
+  LEAD_QUALIFIER_TEXT,
+  OUT_OF_OFFICE_TEXT,
+  WELCOME_TEXT,
+} from '@/lib/drafts/quickenrol-drafts'
 
 export type TemplateSlug =
   | 'welcome_message'
@@ -52,16 +60,11 @@ export const AUTOMATION_TEMPLATES: Record<TemplateSlug, AutomationTemplateDefini
     trigger_type: 'first_inbound_message',
     trigger_config: {},
     steps: [
-      {
-        step_type: 'send_message',
-        step_config: {
-          text: t('welcome_message.text'),
-        },
-      },
-      {
-        step_type: 'add_tag',
-        step_config: { tag_id: '' },
-      },
+      { step_type: 'send_message', step_config: { text: WELCOME_TEXT } },
+      { step_type: 'send_message', step_config: { text: ASK_NAME_TEXT } },
+      // No step can wait for a typed name, so a person carries on from here.
+      // The Welcome / Enquiry flow is the version that collects the replies.
+      { step_type: 'assign_conversation', step_config: { mode: 'round_robin' } },
     ],
   },
   out_of_office: {
@@ -81,7 +84,7 @@ export const AUTOMATION_TEMPLATES: Record<TemplateSlug, AutomationTemplateDefini
       {
         step_type: 'send_message',
         step_config: {
-          text: t('out_of_office.text'),
+          text: OUT_OF_OFFICE_TEXT,
         },
         parent_index: 0,
         branch: 'yes',
@@ -101,7 +104,7 @@ export const AUTOMATION_TEMPLATES: Record<TemplateSlug, AutomationTemplateDefini
       {
         step_type: 'send_message',
         step_config: {
-          text: t('lead_qualifier.text'),
+          text: LEAD_QUALIFIER_TEXT,
         },
       },
       {
@@ -118,19 +121,16 @@ export const AUTOMATION_TEMPLATES: Record<TemplateSlug, AutomationTemplateDefini
     slug: 'follow_up_reminder',
     name: t('follow_up_reminder.name'),
     description: t('follow_up_reminder.description'),
-    trigger_type: 'new_message_received',
+    // Waits are plain timers: the engine cannot stop them when the customer
+    // replies. 4h + 19h keeps the second message inside WhatsApp's 24-hour
+    // window, after which free text is refused.
+    trigger_type: 'first_inbound_message',
     trigger_config: {},
     steps: [
-      {
-        step_type: 'wait',
-        step_config: { amount: 1, unit: 'days' },
-      },
-      {
-        step_type: 'send_message',
-        step_config: {
-          text: t('follow_up_reminder.text'),
-        },
-      },
+      { step_type: 'wait', step_config: { amount: 4, unit: 'hours' } },
+      { step_type: 'send_message', step_config: { text: FOLLOW_UP_4H_TEXT } },
+      { step_type: 'wait', step_config: { amount: 19, unit: 'hours' } },
+      { step_type: 'send_message', step_config: { text: FOLLOW_UP_NEXT_DAY_TEXT } },
     ],
   },
 }

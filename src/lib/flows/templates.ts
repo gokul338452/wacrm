@@ -30,6 +30,7 @@ import type {
   StartNodeConfig,
 } from "./types";
 import { getT } from "@/lib/i18n/translate";
+import { WELCOME_ENQUIRY_NODES } from "@/lib/drafts/quickenrol-drafts";
 
 export type FlowTemplateNodeType =
   | "start"
@@ -232,7 +233,7 @@ const FAQ_BOT: FlowTemplate = {
 };
 
 // ============================================================
-// 3. Lead capture — collect_input chain, ends in a handoff
+// 3. Lead capture — the approved QuickEnrol welcome / enquiry chat
 // ============================================================
 const LEAD_CAPTURE: FlowTemplate = {
   slug: "lead_capture",
@@ -242,59 +243,7 @@ const LEAD_CAPTURE: FlowTemplate = {
   trigger_type: "first_inbound_message",
   trigger_config: {},
   entry_node_id: "start",
-  nodes: [
-    {
-      node_key: "start",
-      node_type: "start",
-      config: { next_node_key: "intro" },
-    },
-    {
-      node_key: "intro",
-      node_type: "send_message",
-      config: {
-        text: t("lead_capture.intro"),
-        next_node_key: "ask_name",
-      } as SendMessageNodeConfig,
-    },
-    {
-      node_key: "ask_name",
-      node_type: "collect_input",
-      config: {
-        prompt_text: t("lead_capture.askName"),
-        var_key: "name",
-        next_node_key: "ask_email",
-      } as CollectInputNodeConfig,
-    },
-    {
-      node_key: "ask_email",
-      node_type: "collect_input",
-      config: {
-        prompt_text: t("lead_capture.askEmail", { name: "{{vars.name}}" }),
-        var_key: "email",
-        next_node_key: "ask_company",
-      } as CollectInputNodeConfig,
-    },
-    {
-      node_key: "ask_company",
-      node_type: "collect_input",
-      config: {
-        prompt_text: t("lead_capture.askCompany"),
-        var_key: "company",
-        next_node_key: "handoff",
-      } as CollectInputNodeConfig,
-    },
-    {
-      node_key: "handoff",
-      node_type: "handoff",
-      config: {
-        note: t("lead_capture.handoffNote", {
-          name: "{{vars.name}}",
-          email: "{{vars.email}}",
-          company: "{{vars.company}}",
-        }),
-      } as HandoffNodeConfig,
-    },
-  ],
+  nodes: WELCOME_ENQUIRY_NODES,
 };
 
 // ============================================================

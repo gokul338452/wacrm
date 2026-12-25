@@ -16,7 +16,7 @@ export function updatesFor(leads: Lead[], day: string): { assignee: string | nul
     return { assignee, total: all.length, leads: all.slice(from, from + DAILY_LIMIT) };
   });
 }
-export const updateText = (l: Pick<Lead, 'name' | 'university' | 'course'>) => {
-  const values: Record<string, string> = { name: l.name?.trim() || 'Student', university: l.university?.trim() || 'your preferred university', course: l.course?.trim() || 'your preferred course' };
+export const updateText = (l: Pick<Lead, 'university' | 'course'>) => {
+  const values: Record<string, string> = { university: l.university?.trim() || 'your preferred university', course: l.course?.trim() || 'your preferred course' };
   return UNIVERSITY_UPDATE_TEXT.replace(/\{(\w+)\}/g, (all, key: string) => values[key] ?? all);
 };
