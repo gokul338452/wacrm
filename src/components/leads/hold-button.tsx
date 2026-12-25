@@ -31,7 +31,7 @@ export function HoldButton({ onHold, children, className }: { onHold: () => void
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start(); } }}
       onKeyUp={stop}
       onContextMenu={(e) => e.preventDefault()}
-      className={cn('relative touch-none overflow-hidden rounded-lg border border-destructive/40 px-3 py-2 text-sm font-medium text-destructive select-none', className)}
+      className={cn('relative touch-none overflow-hidden rounded-lg border border-destructive/40 max-md:min-h-11 px-3 py-2 text-sm font-medium text-destructive select-none', className)}
     >
       <span aria-hidden className={cn('absolute inset-y-0 left-0 bg-destructive/25', holding ? 'w-full transition-[width] ease-linear' : 'w-0')} style={{ transitionDuration: `${HOLD_MS}ms` }} />
       <span className="relative">{holding ? 'Keep holding…' : children}</span>

@@ -60,7 +60,7 @@ export function LeadLinks({ leadId, onChange }: { leadId: string; onChange: () =
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="flex-1 text-sm font-semibold">Student forms</h3>
         <DropdownMenu>
-          <DropdownMenuTrigger disabled={busy} className={buttonVariants({ variant: 'outline' })}><Link2 /> Generate link</DropdownMenuTrigger>
+          <DropdownMenuTrigger disabled={busy} className={buttonVariants({ variant: 'outline', className: 'max-md:h-11' })}><Link2 /> Generate link</DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuItem onClick={() => void generate('loan')}>Loan application link</DropdownMenuItem>
             <DropdownMenuItem onClick={() => void generate('approval')}>Approval document link</DropdownMenuItem>
@@ -77,13 +77,13 @@ export function LeadLinks({ leadId, onChange }: { leadId: string; onChange: () =
       )}
       {!open.length && !forms.length && !fresh && <p className="text-xs text-muted-foreground">No active link. Generate one and send it to the student yourself.</p>}
       {open.length > 0 && <ul className="space-y-1.5 text-xs">{open.map((l) => (
-        <li key={l.id} className="flex items-center gap-2"><span className="flex-1">{FORM_LABEL[l.kind]} link by {l.created_by_name ?? 'a former member'}, works until {formatDate(l.expires_at)}</span>
+        <li key={l.id} className="flex items-center gap-2"><span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{FORM_LABEL[l.kind]} link by {l.created_by_name ?? 'a former member'}, works until {formatDate(l.expires_at)}</span>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void revoke(l.id, l.kind)}>Cancel link</Button></li>
       ))}</ul>}
       {forms.map((f) => (
         <details key={f.id} className="rounded-lg border border-border p-3 text-xs">
           <summary className="cursor-pointer font-medium">{FORM_LABEL[f.kind]} received {formatDate(f.created_at, true)}</summary>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">{answersOf(f.kind, f.data).map((a) => <div key={a.id} className="contents"><dt className="text-muted-foreground">{a.label}</dt><dd className="break-words">{a.value}</dd></div>)}</dl>
+          <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">{answersOf(f.kind, f.data).map((a) => <div key={a.id} className="contents"><dt className="text-muted-foreground">{a.label}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{a.value}</dd></div>)}</dl>
         </details>
       ))}
     </section>

@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityRow } from '@/components/leads/activity-row';
 import { Pick } from '@/components/leads/fields';
 import { LeadDialog } from '@/components/leads/lead-dialog';
 import { ACTIVITY_COLUMNS } from '@/components/leads/lead-timeline';
 import { Button } from '@/components/ui/button';
 import { useLeads } from '@/hooks/use-leads';
-import { formatDate, formatDay, formatTime, istDay, istTime } from '@/lib/ist';
-import { describeActivity, type LeadActivity } from '@/lib/leads/leads';
+import { formatDay, istDay } from '@/lib/ist';
+import type { LeadActivity } from '@/lib/leads/leads';
 import { createClient } from '@/lib/supabase/client';
 
 const PAGE = 50;
@@ -53,14 +54,14 @@ export default function ActivityPage() {
   const days = [...new Set((rows ?? []).map((r) => istDay(r.created_at)))];
   const open = leads?.find((l) => l.id === openId);
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="mx-auto flex h-full w-full max-w-7xl flex-col gap-3">
       <div className="shrink-0"><h1 className="text-2xl font-bold tracking-tight">Activity</h1>
         <p className="mt-1 text-sm text-muted-foreground">{isAdmin ? 'Everything the team did on leads. Times are in India time.' : 'Everything done on your leads. Times are in India time.'}</p></div>
-      <div className="flex shrink-0 flex-wrap gap-2">
-        <Pick aria-label="Type of activity" className="w-56" value={kind} onChange={(e) => { setKind(e.target.value); setLimit(PAGE); }}>
+      <div className="flex shrink-0 gap-2">
+        <Pick aria-label="Type of activity" className="min-w-0 flex-1 sm:w-56 sm:flex-none" value={kind} onChange={(e) => { setKind(e.target.value); setLimit(PAGE); }}>
           <option value="">All activity</option>{KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
         </Pick>
-        {isAdmin && <Pick aria-label="Team member" className="w-44" value={who} onChange={(e) => { setWho(e.target.value); setLimit(PAGE); }}>
+        {isAdmin && <Pick aria-label="Team member" className="min-w-0 flex-1 sm:w-44 sm:flex-none" value={who} onChange={(e) => { setWho(e.target.value); setLimit(PAGE); }}>
           <option value="">Everyone</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Pick>}
       </div>
@@ -71,26 +72,12 @@ export default function ActivityPage() {
         {days.map((day) => (
           <section key={day} className="mb-4">
             <h2 className="sticky top-0 z-10 bg-background py-1.5 text-xs font-semibold text-muted-foreground">{day === istDay() ? `Today, ${formatDay(day)}` : formatDay(day)}</h2>
-            <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-              {rows!.filter((r) => istDay(r.created_at) === day).map((r) => {
-                const lead = leads?.find((l) => l.id === r.lead_id);
-                return (
-                  <li key={r.id}>
-                    <button type="button" disabled={!lead} onClick={() => setOpenId(r.lead_id)} className="flex w-full gap-3 px-3 py-2.5 text-left hover:bg-muted/60">
-                      <time dateTime={r.created_at} title={formatDate(r.created_at, true)} className="w-16 shrink-0 text-xs text-muted-foreground tabular-nums">{formatTime(istTime(r.created_at))}</time>
-                      <span className="min-w-0 flex-1 text-sm">
-                        <span className="block truncate font-medium text-foreground">{lead ? lead.name || lead.phone : leads ? 'Lead not available' : ''}</span>
-                        <span className="line-clamp-2 break-words text-muted-foreground">{describeActivity(r)}</span>
-                        <span className="block text-xs text-muted-foreground">By {r.actor_name || 'System'}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+              {rows!.filter((r) => istDay(r.created_at) === day).map((r) => <ActivityRow key={r.id} activity={r} lead={leads?.find((l) => l.id === r.lead_id)} ready={!!leads} onOpen={() => setOpenId(r.lead_id)} />)}
             </ul>
           </section>
         ))}
-        {more && <Button variant="outline" size="lg" onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
+        {more && <Button className="max-md:h-11" variant="outline" size="lg" onClick={() => setLimit(limit + PAGE)}>Show more</Button>}
       </div>
       {open && <LeadDialog key={open.id} lead={open} leads={leads!} onClose={() => setOpenId(null)} onSaved={reload} sources={sources} reasons={reasons} staff={staff} isAdmin={isAdmin} />}
     </div>

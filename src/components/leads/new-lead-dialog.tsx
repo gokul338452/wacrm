@@ -50,7 +50,7 @@ export function NewLeadDialog({ open, onClose, onSaved, sources, staff, isAdmin 
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) { setError(''); setNoName(false); onClose(); } }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto max-md:[&_[data-slot=button]]:min-h-11 max-md:[&_[data-slot=input]]:h-11 sm:max-w-md">
         <DialogHeader><DialogTitle>New lead</DialogTitle></DialogHeader>
         <form onSubmit={submit} noValidate className="grid gap-3">
           {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}

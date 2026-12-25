@@ -20,7 +20,7 @@ export default function UpdatesPage() {
   const groups = updatesFor(leads ?? [], day);
   const nameOf = (id: string | null) => (id ? staff.find((s) => s.id === id)?.name ?? 'Former member' : 'Unassigned leads');
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="mx-auto flex h-full w-full max-w-7xl flex-col gap-3">
       <div className="shrink-0"><h1 className="text-2xl font-bold tracking-tight">Daily updates</h1>
         <p className="mt-1 text-sm text-muted-foreground">University update drafts for leads who did not pick up or are not interested, up to {DAILY_LIMIT} a day per person. Nothing is sent from here.</p></div>
       <Pick aria-label="Day" className="w-52 shrink-0" value={day} onChange={(e) => setDay(e.target.value)}>
@@ -37,10 +37,10 @@ export default function UpdatesPage() {
               return (
                 <li key={l.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
                   <div className="flex items-start justify-between gap-2"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{l.name || l.phone}</span><span className="text-xs text-muted-foreground">{l.phone}, {statusOf(l.status).label}</span></span><Badge variant="outline">Draft</Badge></div>
-                  <p className="text-sm whitespace-pre-wrap text-muted-foreground">{text}</p>
+                  <p className="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground">{text}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={async () => { if (await copyText(text)) toast.success('Text copied'); else toast.error('Could not copy. Select the text and copy it.'); }}><Copy /> Copy text</Button>
-                    <a className={buttonVariants({ variant: 'ghost' })} target="_blank" rel="noreferrer" href={`https://web.whatsapp.com/send?phone=${dialNumber(l.phone)}&text=${encodeURIComponent(text)}`} onClick={() => logContact(l.id, 'whatsapp')}><ExternalLink /> Open WhatsApp Web later</a>
+                    <Button className="max-md:h-11" variant="outline" onClick={async () => { if (await copyText(text)) toast.success('Text copied'); else toast.error('Could not copy. Select the text and copy it.'); }}><Copy /> Copy text</Button>
+                    <a className={buttonVariants({ variant: 'ghost', className: 'max-md:h-11' })} target="_blank" rel="noreferrer" href={`https://web.whatsapp.com/send?phone=${dialNumber(l.phone)}&text=${encodeURIComponent(text)}`} onClick={() => logContact(l.id, 'whatsapp')}><ExternalLink /> Open WhatsApp Web later</a>
                   </div>
                 </li>
               );

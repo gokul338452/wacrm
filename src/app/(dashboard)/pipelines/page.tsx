@@ -23,17 +23,17 @@ function Card({ lead, owner, onOpen, onMove }: { lead: Lead; owner?: string; onO
   return (
     <div className="rounded-xl border border-border bg-card p-3 shadow-xs">
       <button type="button" onClick={onOpen} className="block w-full min-w-0 text-left">
-        <span className="block truncate text-sm font-semibold text-foreground">{lead.name || 'No name'}</span>
+        <span title={lead.name ?? undefined} className="block truncate text-sm font-semibold text-foreground">{lead.name || 'No name'}</span>
         <span className="block truncate text-xs text-muted-foreground">{lead.phone}</span>
-        <span className="block truncate text-xs text-muted-foreground">{lead.course || 'Course not set'}</span>
-        <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span title={lead.course ?? undefined} className="block truncate text-xs text-muted-foreground">{lead.course || 'Course not set'}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-foreground"><i className={cn('size-1.5 rounded-full', s.dot)} />{s.label}</span>
-          {owner && <span className="text-muted-foreground">{owner}</span>}
+          {owner && <span className="max-w-full truncate text-muted-foreground" title={owner}>{owner}</span>}
         </span>
-        {lead.status === 'admission_done' && <span className="mt-1 block text-[11px] text-foreground">Admission by {lead.admission_by_name ?? 'not recorded'}</span>}
+        {lead.status === 'admission_done' && <span className="mt-1 block truncate text-xs text-foreground">Admission by {lead.admission_by_name ?? 'not recorded'}</span>}
       </button>
       {onMove && (
-        <Pick aria-label={`Move ${lead.name || lead.phone} to stage`} className="mt-2 h-8 sm:text-xs" value={columnOf(lead)} onChange={(e) => onMove(lead, e.target.value)}>
+        <Pick aria-label={`Move ${lead.name || lead.phone} to stage`} className="mt-2 md:h-8 md:text-xs" value={columnOf(lead)} onChange={(e) => onMove(lead, e.target.value)}>
           <option value="none" disabled={!moveTo('none', lead)}>No stage yet</option>
           {Object.entries(STAGES).map(([id, st]) => <option key={id} value={id}>{st.label}</option>)}
           <option value="not_interested">Not Interested</option>
@@ -53,7 +53,7 @@ function Column({ column, limit, onMore, children }: { column: BoardColumn; limi
       <h2 className="flex shrink-0 items-center px-3 py-2.5 text-sm font-semibold">{column.label}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{column.leads.length}</span></h2>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain px-2 pb-2">
         {children}
-        {column.leads.length > limit && <Button variant="ghost" className="w-full" onClick={onMore}>Show more ({column.leads.length - limit})</Button>}
+        {column.leads.length > limit && <Button variant="ghost" className="w-full max-md:h-11" onClick={onMore}>Show more ({column.leads.length - limit})</Button>}
       </div>
     </section>
   );
@@ -95,7 +95,7 @@ function LeadBoard() {
   return (
     <>
       <div className="flex shrink-0 flex-wrap gap-2">
-        <Input className="h-9 min-w-40 flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, course or university" aria-label="Search pipeline" />
+        <Input className="h-11 min-w-40 flex-1 md:h-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, course or university" aria-label="Search pipeline" />
         <Pick aria-label="Status" className="w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>{STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </Pick>

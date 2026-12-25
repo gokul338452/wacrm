@@ -230,6 +230,10 @@ html[data-theme="rose"] {
   --sidebar-ring: oklch(0.645 0.22 16);
 }
 
+html {
+  --font-sans: Calibri, var(--font-carlito), sans-serif;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

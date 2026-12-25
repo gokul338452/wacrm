@@ -25,18 +25,18 @@ export default function FollowUpsPage() {
   const tab = picked ?? (groups.overdue.length ? 'overdue' : 'today');
   const open = leads?.find((l) => l.id === openId);
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="mx-auto flex h-full w-full max-w-7xl flex-col gap-3">
       <div className="shrink-0"><h1 className="text-2xl font-bold tracking-tight">Follow-ups</h1><p className="mt-1 text-sm text-muted-foreground">Leads to call back, by due date</p></div>
       <div className="flex shrink-0 gap-2 overflow-x-auto pb-1">
         {TABS.map((t) => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => { setPicked(t.id); setLimit(50); }}
-          className={cn('shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium', tab === t.id ? (t.id === 'overdue' ? 'border-red-600 bg-red-600 text-white' : 'border-primary bg-primary text-primary-foreground') : 'border-border bg-card text-muted-foreground')}>{t.label} {groups[t.id].length}</button>)}
+          className={cn('min-h-11 shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium md:min-h-0 md:px-3', tab === t.id ? (t.id === 'overdue' ? 'border-red-600 bg-red-600 text-white' : 'border-primary bg-primary text-primary-foreground') : 'border-border bg-card text-muted-foreground')}>{t.label} {groups[t.id].length}</button>)}
       </div>
       <div data-scroll className="min-h-40 flex-1 overflow-y-auto overscroll-contain">
       {failed && !leads ? <button className="text-sm text-destructive underline" onClick={() => void reload()}>Could not load follow-ups. Try again</button>
         : !leads ? <p className="text-sm text-muted-foreground">Loading</p>
         : !groups[tab].length ? <p className="py-10 text-center text-sm text-muted-foreground">Nothing here.</p>
         : <div className="grid gap-2 xl:grid-cols-2">{groups[tab].slice(0, limit).map((l) => <LeadCard key={l.id} lead={l} reason={reasons.find((r) => r.id === l.lost_reason_id)?.name} owner={isAdmin ? staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? undefined : undefined} onOpen={() => setOpenId(l.id)} />)}</div>}
-      {groups[tab].length > limit && <button className="mt-3 text-sm text-primary underline" onClick={() => setLimit(limit + 50)}>Show more ({groups[tab].length - limit})</button>}
+      {groups[tab].length > limit && <button className="mt-3 min-h-11 text-sm text-primary underline" onClick={() => setLimit(limit + 50)}>Show more ({groups[tab].length - limit})</button>}
       </div>
       {open && <LeadDialog key={open.id} lead={open} leads={leads!} onClose={() => setOpenId(null)} onSaved={reload} sources={sources} reasons={reasons} staff={staff} isAdmin={isAdmin} />}
     </div>

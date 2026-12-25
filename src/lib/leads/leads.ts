@@ -111,6 +111,18 @@ export function dueOf(l: Pick<Lead, 'status' | 'next_followup' | 'disabled'>, no
   return day < today ? 'overdue' : day === today ? 'today' : 'upcoming';
 }
 
+/** Today's follow-ups. Done is a lead followed up today that is no longer waiting, so none counts twice. */
+export function followupProgress(leads: Lead[], now = new Date()): { overdue: number; today: number; done: number } {
+  const n = { overdue: 0, today: 0, done: 0 };
+  for (const l of leads) {
+    if (l.deleted_at) continue;
+    const due = dueOf(l, now);
+    if (due === 'overdue' || due === 'today') n[due]++;
+    else if (l.last_followup_at && istDay(l.last_followup_at) === istDay(now)) n.done++;
+  }
+  return n;
+}
+
 /** An admission counts as Converted even if it was recorded before that stage existed. */
 export const stageOf = (l: Pick<Lead, 'status' | 'stage'>) => l.stage ?? (l.status === 'admission_done' ? 'converted' : null);
 

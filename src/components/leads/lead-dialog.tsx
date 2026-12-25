@@ -68,13 +68,13 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
     void write(patch, 'Lead saved');
   };
   const text = (k: 'name' | 'phone' | 'phone2' | 'email' | 'course' | 'university' | 'location', label: string, extra?: object) => (
-    <Field label={label}><Input value={d[k] ?? ''} onChange={(e) => set({ [k]: e.target.value })} {...extra} /></Field>
+    <Field label={label}><Input title={d[k] ?? undefined} value={d[k] ?? ''} onChange={(e) => set({ [k]: e.target.value })} {...extra} /></Field>
   );
-  const link = buttonVariants({ variant: 'outline', size: 'lg' });
+  const link = buttonVariants({ variant: 'outline', size: 'lg', className: 'max-md:h-11 max-md:flex-1' });
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) close(); }}>
-      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl [&_input]:text-foreground [&_textarea]:text-foreground">
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl max-md:[&_[data-slot=button]]:min-h-11 max-md:[&_[data-slot=input]]:h-11 [&_input]:text-foreground [&_textarea]:text-foreground">
         <DialogHeader className="shrink-0 border-b border-border p-4"><DialogTitle>Lead details</DialogTitle></DialogHeader>
         {asking && (
           <div role="alertdialog" aria-label="Unsaved changes" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-muted p-3">
@@ -152,7 +152,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
             </Field>
           )}
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={d.wants_loan} onChange={(e) => set({ wants_loan: e.target.checked })} /> Wants an education loan</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={d.wants_loan} onChange={(e) => set({ wants_loan: e.target.checked })} /> Wants an education loan</label>
         <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
           {([['Enquiry', lead.created_at], ['Assigned', lead.assigned_at], ['Last follow-up', lead.last_followup_at], ['Admission', lead.admission_at]] as const).filter(([, at]) => at).map(([k, at]) => (
             <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-foreground">{formatDate(at)}</dd></div>

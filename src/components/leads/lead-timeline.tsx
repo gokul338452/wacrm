@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ExpandableText } from '@/components/ui/expandable';
 import { createClient } from '@/lib/supabase/client';
 import { describeActivity, formatDate, type Lead, type LeadActivity } from '@/lib/leads/leads';
 
@@ -29,8 +30,8 @@ export function LeadTimeline({ lead, version }: { lead: Lead; version: number })
         <ol className="space-y-3 border-l border-border pl-3 text-xs">
           {shown!.map((a) => (
             <li key={a.id}>
-              <span className="block break-words whitespace-pre-wrap text-foreground">{describeActivity(a)}</span>
-              <span className="block text-muted-foreground">{a.actor_name || 'System'}, {formatDate(a.created_at, true)}</span>
+              <ExpandableText text={describeActivity(a)} className="text-foreground" />
+              <span className="block [overflow-wrap:anywhere] text-muted-foreground">{a.actor_name || 'System'}, {formatDate(a.created_at, true)}</span>
             </li>
           ))}
           {(all || log.length <= 10) && !log.some((a) => a.action === 'lead_created') && (
@@ -38,7 +39,7 @@ export function LeadTimeline({ lead, version }: { lead: Lead; version: number })
           )}
         </ol>
       )}
-      {log && log.length > 10 && !all && <button type="button" className="mt-2 text-xs text-primary underline" onClick={() => setAll(true)}>Show all {log.length}</button>}
+      {log && log.length > 10 && !all && <button type="button" className="mt-2 min-h-11 text-xs text-primary underline md:min-h-0" onClick={() => setAll(true)}>Show all {log.length}</button>}
     </section>
   );
 }

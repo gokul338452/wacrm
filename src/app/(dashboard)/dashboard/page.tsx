@@ -30,7 +30,6 @@ import { MessageVolumeCard } from '@/components/dashboard/message-volume-card'
 import { OverviewHeader } from '@/components/dashboard/overview-header'
 import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
-import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
 
 const POLL_MS = 60_000
@@ -132,6 +131,9 @@ function WhatsAppOverview() {
     [overview, now],
   )
 
+  // Nothing here until WhatsApp is in use. Setting it up lives in Settings.
+  if (!overview || needsSetup(overview.setup)) return null
+
   if (failed && !data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
@@ -144,7 +146,7 @@ function WhatsAppOverview() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-7xl space-y-4">
       <OverviewHeader
         data={data}
         now={now}
@@ -152,10 +154,6 @@ function WhatsAppOverview() {
         onRangeChange={handleRangeChange}
       />
 
-      {data && needsSetup(data.setup) ? (
-        <SetupChecklist setup={data.setup} />
-      ) : (
-        <>
           <AttentionRow data={data} now={now} onlineCount={onlineCount} />
           <KpiRow data={data} currency={defaultCurrency} />
 
@@ -175,8 +173,6 @@ function WhatsAppOverview() {
           </div>
 
           <ActivityFeed items={activity} loading={activityLoading} />
-        </>
-      )}
     </div>
   )
 }

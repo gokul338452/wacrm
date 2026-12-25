@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, istDay, istMoment } from '@/lib/ist';
-import { STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, moveTo, nextFreeDay, stagesFor, type Lead } from './leads';
+import { STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, moveTo, nextFreeDay, stagesFor, type Lead } from './leads';
 
 const at = (day: string, time: string) => new Date(istMoment(day, time));
 const now = at('2026-12-25', '15:00');
@@ -19,6 +19,18 @@ describe('leads', () => {
     expect(dueOf(l(at('2026-12-26', '00:00')), now)).toBe('upcoming');
     expect(dueOf(l(null), now)).toBe('none');
     expect(dueOf({ ...l(null), status: 'admission_done' }, now)).toBeNull();
+  });
+  it('counts follow-ups done, due and overdue today without counting a lead twice', () => {
+    const today = now.toISOString();
+    expect(followupProgress([
+      lead({ next_followup: istMoment('2026-12-24', '10:00') }),
+      lead({ next_followup: istMoment('2026-12-25', '18:00'), last_followup_at: today }),
+      lead({ next_followup: istMoment('2026-12-27', '10:00'), last_followup_at: today }),
+      lead({ status: 'admission_done', last_followup_at: today }),
+      lead({ last_followup_at: istMoment('2026-12-24', '10:00') }),
+      lead({ last_followup_at: today, deleted_at: today }),
+    ], now)).toEqual({ overdue: 1, today: 1, done: 2 });
+    expect(followupProgress([], now)).toEqual({ overdue: 0, today: 0, done: 0 });
   });
   it('suggests a follow-up from the stage', () => {
     expect(followupForStage('deciding', now)).toBe(istMoment('2026-12-28', '10:00'));

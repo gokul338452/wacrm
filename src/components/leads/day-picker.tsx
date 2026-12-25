@@ -21,7 +21,7 @@ export function DayPicker({ value, onChange, min, counts, label }: {
   const days = Array.from({ length: 31 }, (_, i) => addDays(month, i)).filter((d) => d.slice(0, 7) === month.slice(0, 7));
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setMonth(`${(value || istDay()).slice(0, 7)}-01`); }}>
-      <PopoverTrigger render={<Button type="button" variant="outline" className="h-9 w-full justify-start font-normal" aria-label={`${label}: ${value ? formatDay(value) : 'Select date'}`} />}>
+      <PopoverTrigger render={<Button type="button" variant="outline" className="h-11 w-full justify-start md:h-9 font-normal" aria-label={`${label}: ${value ? formatDay(value) : 'Select date'}`} />}>
         <CalendarDays className="text-muted-foreground" />
         <span className={cn(!value && 'text-muted-foreground')}>{value ? formatDay(value) : 'Select date'}</span>
       </PopoverTrigger>
@@ -39,7 +39,7 @@ export function DayPicker({ value, onChange, min, counts, label }: {
               <button key={d} type="button" disabled={!!min && d < min} style={i ? undefined : { gridColumnStart: lead + 1 }}
                 aria-label={`${formatDay(d)}${counts ? `, ${n} of ${DAILY_LIMIT} scheduled` : ''}`} aria-pressed={d === value}
                 onClick={() => { onChange(d); setOpen(false); }}
-                className={cn('flex h-9 flex-col items-center justify-center rounded-md text-sm leading-none hover:bg-muted disabled:pointer-events-none disabled:opacity-35',
+                className={cn('flex h-11 flex-col md:h-9 items-center justify-center rounded-md text-sm leading-none hover:bg-muted disabled:pointer-events-none disabled:opacity-35',
                   d === istDay() && 'ring-1 ring-primary/50', d === value && 'bg-primary text-primary-foreground hover:bg-primary')}>
                 {Number(d.slice(8))}
                 {n > 0 && <span className={cn('mt-0.5 text-[9px]', d === value ? 'text-primary-foreground' : n >= DAILY_LIMIT ? 'font-semibold text-destructive' : 'text-muted-foreground')}>{n}/{DAILY_LIMIT}</span>}
