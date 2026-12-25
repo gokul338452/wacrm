@@ -4,8 +4,8 @@ import { AUTOMATION_TEMPLATES } from "@/lib/automations/templates";
 import { listFlowTemplates } from "@/lib/flows/templates";
 import { validateFlowForActivation } from "@/lib/flows/validate";
 import {
+  AFTER_NAME_TEXT,
   AI_AGENT_DRAFT,
-  ASK_COURSE_TEXT,
   COURSE_ENQUIRY_FLOW_DRAFT,
   MESSAGE_DRAFTS,
   WELCOME_TEXT,
@@ -44,14 +44,28 @@ describe("QuickEnrol drafts", () => {
   it("send the approved welcome / enquiry chat word for word", () => {
     const flow = listFlowTemplates().find((x) => x.slug === "lead_capture")!;
     expect(flow.nodes.map((n) => n.node_type)).toEqual([
-      "start", "send_message", "collect_input", "collect_input", "send_message", "handoff",
+      "start", "send_message", "collect_input", "send_message", "send_media", "send_media", "handoff",
     ]);
     expect(draftsFor("flows")[0].messages).toEqual([
-      "Welcome to QuickEnrol Education! Online & Distance UG/PG admission support ആണ് ഞങ്ങൾ നൽകുന്നത്.",
+      "Welcome to QuickEnrol Education! Online & Distance UG/PG admission support.",
       "Name ഒന്ന് പറയാമോ?",
-      "{{vars.name}}, qualification എന്താണ്? ഏത് course ആണ് നോക്കുന്നത് — UG ആണോ PG ആണോ? Course name പറഞ്ഞാൽ അതിനനുസരിച്ച് details share ചെയ്യാം.",
-      "Course confirm ചെയ്ത ശേഷം university-യുടെ official portal-ൽ നിന്നുള്ള brochure / fee details മാത്രം share ചെയ്യും. Official portal-ൽ confirm ചെയ്യാതെ fee പറയില്ല.",
+      "{{vars.name}}, check ചെയ്തിട്ട് reply തരാം. Brochure-ഉം details-ഉം share ചെയ്ത് തരാം.",
     ]);
+    expect(flow.nodes.filter((n) => n.node_type === "send_media").map((n) => n.config)).toEqual([
+      {
+        media_type: "document",
+        media_url: "https://quickenrol-crm.vercel.app/assets/quickenrol-brochure.pdf",
+        filename: "Quickenrol Brochure.pdf",
+        next_node_key: "report_pdf",
+      },
+      {
+        media_type: "document",
+        media_url: "https://quickenrol-crm.vercel.app/assets/quickenrol-university-assessment-report.pdf",
+        filename: "Quickenrol University Assessment Report.pdf",
+        next_node_key: "handoff",
+      },
+    ]);
+    expect(JSON.stringify(flow.nodes)).not.toMatch(/portal/i);
   });
 
   it("time the follow-ups at 4 hours and the next day, inside the 24-hour window", () => {
@@ -72,7 +86,7 @@ describe("QuickEnrol drafts", () => {
   });
 
   it("use the name once, and never in an automation, which cannot collect it", () => {
-    expect(new Set(messages.filter((m) => /\{\{?\s*(vars\.)?name/.test(m)))).toEqual(new Set([ASK_COURSE_TEXT]));
+    expect(new Set(messages.filter((m) => /\{\{?\s*(vars\.)?name/.test(m)))).toEqual(new Set([AFTER_NAME_TEXT]));
     expect(automationText.join()).not.toContain("{{");
   });
 

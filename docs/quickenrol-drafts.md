@@ -14,7 +14,7 @@ name is used once, in message 3. A person handles payment and documents.
 
 | Item | Where | State |
 | --- | --- | --- |
-| Welcome / Enquiry (messages 1 to 4) | Flow template | saved as `draft` |
+| Welcome / Enquiry (messages 1 to 3, then 2 PDF documents) | Flow template | saved as `draft` |
 | Welcome Message (messages 1 and 2, then a counsellor) | Automation template | saved OFF |
 | Follow-up Reminder (4 hours, next day) | Automation template | saved OFF |
 | Out of Office, Lead Qualifier | Automation templates | saved OFF |
@@ -23,10 +23,23 @@ name is used once, in message 3. A person handles payment and documents.
 | University update | Text draft | filled in per lead on Daily updates |
 | AI agent | AI prompt | `is_active: false`, `auto_reply_enabled: false` |
 
+## Welcome / Enquiry flow
+
+1. The welcome.
+2. Asks for the name and waits for the reply.
+3. Uses the name once and says the brochure and details are coming.
+4. Sends `Quickenrol Brochure.pdf`, then
+   `Quickenrol University Assessment Report.pdf`.
+5. Hands over to a person.
+
+No message in this flow mentions a portal. The PDFs are public files in
+`public/assets/`. Do not activate the flow unless both URLs return
+`200 application/pdf`.
+
 ## What the engines can and cannot do
 
-- Only a **flow** can wait for a typed reply and save it, so messages 1 to 4 are
-  a flow and the name is `{{vars.name}}`. `{{name}}` is not a variable and
+- Only a **flow** can wait for a typed reply and save it, so the welcome
+  chat is a flow and the name is `{{vars.name}}`. `{{name}}` is not a variable and
   renders blank. Automations have no name variable.
 - Only an **automation** can wait for hours, so the follow-ups are an automation.
   It is a timer: it **cannot tell whether the customer replied**, and would send

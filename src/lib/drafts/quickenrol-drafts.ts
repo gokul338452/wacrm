@@ -8,13 +8,13 @@
  *
  * Content rules: UG/PG courses only, no job promise, no fees or dates. The
  * welcome is in WELCOME_TEXT only. No other message greets, uses an honorific,
- * or (apart from ASK_COURSE_TEXT) uses the person's name.
+ * or (apart from AFTER_NAME_TEXT) uses the person's name.
  */
 
 import type { FlowTemplate } from "@/lib/flows/templates";
 
 export const WELCOME_TEXT =
-  "Welcome to QuickEnrol Education! Online & Distance UG/PG admission support ആണ് ഞങ്ങൾ നൽകുന്നത്.";
+  "Welcome to QuickEnrol Education! Online & Distance UG/PG admission support.";
 
 export const ASK_NAME_TEXT = "Name ഒന്ന് പറയാമോ?";
 
@@ -22,11 +22,8 @@ export const ASK_NAME_TEXT = "Name ഒന്ന് പറയാമോ?";
  * Flows only: `collect_input` saves the typed name as `vars.name`. The
  * automation engine has no typed-reply step, so there it would render blank.
  */
-export const ASK_COURSE_TEXT =
-  "{{vars.name}}, qualification എന്താണ്? ഏത് course ആണ് നോക്കുന്നത് — UG ആണോ PG ആണോ? Course name പറഞ്ഞാൽ അതിനനുസരിച്ച് details share ചെയ്യാം.";
-
-export const BROCHURE_TEXT =
-  "Course confirm ചെയ്ത ശേഷം university-യുടെ official portal-ൽ നിന്നുള്ള brochure / fee details മാത്രം share ചെയ്യും. Official portal-ൽ confirm ചെയ്യാതെ fee പറയില്ല.";
+export const AFTER_NAME_TEXT =
+  "{{vars.name}}, check ചെയ്തിട്ട് reply തരാം. Brochure-ഉം details-ഉം share ചെയ്ത് തരാം.";
 
 export const FOLLOW_UP_4H_TEXT =
   "Course സംബന്ധിച്ച് എന്തെങ്കിലും doubt ഉണ്ടോ? Qualification / course details പറഞ്ഞാൽ admission details check ചെയ്ത് പറയാം.";
@@ -52,7 +49,8 @@ export const UNIVERSITY_UPDATE_TEXT =
   "Our counsellor can share the latest update about {course} at {university}. Would you like to know more?";
 
 /**
- * Msg 1 to 4 as a flow, which waits for each typed reply. Cloned as
+ * The welcome chat as a flow, which waits for the typed name, then sends the
+ * two PDFs in public/assets. Cloned as
  * `flows.status = "draft"`; it runs only after an admin activates it.
  */
 export const WELCOME_ENQUIRY_NODES: FlowTemplate["nodes"] = [
@@ -61,19 +59,34 @@ export const WELCOME_ENQUIRY_NODES: FlowTemplate["nodes"] = [
   {
     node_key: "ask_name",
     node_type: "collect_input",
-    config: { prompt_text: ASK_NAME_TEXT, var_key: "name", next_node_key: "ask_course" },
+    config: { prompt_text: ASK_NAME_TEXT, var_key: "name", next_node_key: "brochure" },
+  },
+  { node_key: "brochure", node_type: "send_message", config: { text: AFTER_NAME_TEXT, next_node_key: "brochure_pdf" } },
+  {
+    node_key: "brochure_pdf",
+    node_type: "send_media",
+    config: {
+      media_type: "document",
+      media_url: "https://quickenrol-crm.vercel.app/assets/quickenrol-brochure.pdf",
+      filename: "Quickenrol Brochure.pdf",
+      next_node_key: "report_pdf",
+    },
   },
   {
-    node_key: "ask_course",
-    node_type: "collect_input",
-    config: { prompt_text: ASK_COURSE_TEXT, var_key: "course", next_node_key: "brochure" },
+    node_key: "report_pdf",
+    node_type: "send_media",
+    config: {
+      media_type: "document",
+      media_url: "https://quickenrol-crm.vercel.app/assets/quickenrol-university-assessment-report.pdf",
+      filename: "Quickenrol University Assessment Report.pdf",
+      next_node_key: "handoff",
+    },
   },
-  { node_key: "brochure", node_type: "send_message", config: { text: BROCHURE_TEXT, next_node_key: "handoff" } },
   {
     node_key: "handoff",
     node_type: "handoff",
     config: {
-      note: "Course enquiry. The name, qualification and course are in the chat. Share brochure and fees only from the university's official portal. A person handles payment and documents.",
+      note: "New enquiry. The name is in the chat. The brochure and university assessment report PDFs were shared by the flow. A person handles payment and documents.",
     },
   },
 ];

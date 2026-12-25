@@ -15,9 +15,13 @@ vi.mock("./meta-send", () => ({
     h.sent.push(text);
     return { whatsapp_message_id: `wamid.${h.sent.length}` };
   },
+  engineSendMedia: async ({ kind, link, filename }: { kind: string; link: string; filename?: string }) => {
+    h.sent.push(`${kind}|${link}|${filename}`);
+    return { whatsapp_message_id: `wamid.${h.sent.length}` };
+  },
 }));
 
-import { ASK_COURSE_TEXT, ASK_NAME_TEXT, BROCHURE_TEXT, WELCOME_TEXT } from "@/lib/drafts/quickenrol-drafts";
+import { AFTER_NAME_TEXT, ASK_NAME_TEXT, WELCOME_TEXT } from "@/lib/drafts/quickenrol-drafts";
 import { dispatchInboundToFlows } from "./engine";
 import { getFlowTemplate } from "./templates";
 
@@ -46,14 +50,16 @@ const say = (text: string, first = false) =>
 
 beforeEach(() => { n = 0; });
 
-it("waits for each reply, names the person once, and ends with a counsellor", async () => {
+it("waits for the name, uses it once, sends both PDFs, and ends with a counsellor", async () => {
   setup("active");
   await say("MBA details?", true);
   expect(h.sent).toEqual([WELCOME_TEXT, ASK_NAME_TEXT]);
   await say("Anu");
-  expect(h.sent.slice(2)).toEqual([ASK_COURSE_TEXT.replace("{{vars.name}}", "Anu")]);
-  await say("Degree, MBA");
-  expect(h.sent.slice(3)).toEqual([BROCHURE_TEXT]);
+  expect(h.sent.slice(2)).toEqual([
+    AFTER_NAME_TEXT.replace("{{vars.name}}", "Anu"),
+    "document|https://quickenrol-crm.vercel.app/assets/quickenrol-brochure.pdf|Quickenrol Brochure.pdf",
+    "document|https://quickenrol-crm.vercel.app/assets/quickenrol-university-assessment-report.pdf|Quickenrol University Assessment Report.pdf",
+  ]);
   expect(h.sent.join("\n").match(/Anu/g)).toHaveLength(1);
   expect(h.tables.flow_runs[0]).toMatchObject({ status: "handed_off" });
   expect(h.tables.conversations[0]).toMatchObject({ status: "pending" });
