@@ -2461,7 +2461,7 @@
     "lastMessage": " Last customer message: “{message}”"
   },
   "Metadata": {
-    "description": "Self-hostable CRM template for WhatsApp."
+    "description": "Quickenrol's WhatsApp CRM."
   },
   "Currency": {
     "USD": "US Dollar",
