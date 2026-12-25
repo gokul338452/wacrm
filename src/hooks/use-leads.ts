@@ -15,6 +15,17 @@ export function logContact(leadId: string, kind: 'call' | 'whatsapp') {
   });
 }
 
+/** Calls a lead route. Returns the problem in plain words, or null when it worked. */
+export async function callLeads(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: object): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/leads${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    if (res.ok) return null;
+    return (await res.json().catch(() => null))?.error ?? 'Not saved. Please try again.';
+  } catch {
+    return 'No connection. Please try again.';
+  }
+}
+
 /** Leads the signed-in person may see (the database decides), kept live. */
 export function useLeads() {
   const { accountId, canManageMembers } = useAuth();

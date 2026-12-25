@@ -4,6 +4,7 @@ import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Carlito } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
+import { CRM_NAME } from "@/lib/brand";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
 import {
@@ -28,13 +29,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     ...metadata,
     description: t("description"),
+    openGraph: { title: CRM_NAME, siteName: CRM_NAME, description: t("description"), type: "website" },
   };
 }
 
 const metadata: Metadata = {
+  applicationName: CRM_NAME,
   title: {
-    default: "Quickenrol CRM",
-    template: "%s — Quickenrol CRM",
+    default: CRM_NAME,
+    template: `%s — ${CRM_NAME}`,
   },
   robots: {
     index: false,

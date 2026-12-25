@@ -7,9 +7,11 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { logContact, type Named } from '@/hooks/use-leads';
+import { useAuth } from '@/hooks/use-auth';
+import { callLeads, logContact, type Named } from '@/hooks/use-leads';
 import { createClient } from '@/lib/supabase/client';
 import { DAILY_LIMIT, STATUSES, cleanPhone, dayCounts, dialNumber, followupForStage, formatDate, isOpen, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
+import { canDeleteLeadForever, canRestoreLead, canTrashLead } from '@/lib/leads/permissions';
 import { istDay } from '@/lib/ist';
 import { Field, Pick } from './fields';
 import { FollowUpPicker } from './follow-up-picker';
@@ -23,6 +25,7 @@ const EDITABLE = ['name', 'phone', 'phone2', 'email', 'course', 'university', 'l
 export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, staff, isAdmin }: {
   lead: Lead; leads: Lead[]; onClose: () => void; onSaved: () => void; sources: Named[]; reasons: Named[]; staff: Named[]; isAdmin: boolean;
 }) {
+  const { accountRole, user } = useAuth();
   const [base] = useState(lead);
   const [d, setD] = useState(lead);
   const [error, setError] = useState('');
@@ -55,6 +58,19 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
     onSaved();
     onClose();
   };
+  // Trash, restore and permanent delete go through the server, which checks who is asking.
+  const act = async (method: 'PATCH' | 'DELETE', message: string, action?: 'trash' | 'restore') => {
+    setBusy(true);
+    const problem = await callLeads(`/${lead.id}`, method, action && { action });
+    setBusy(false);
+    if (problem) return setError(problem);
+    toast.success(message);
+    onSaved();
+    onClose();
+  };
+  const mayTrash = canTrashLead(accountRole, user?.id, lead);
+  const mayRestore = !!lead.deleted_at && canRestoreLead(accountRole);
+  const mayDelete = !!lead.deleted_at && canDeleteLeadForever(accountRole);
   const save = () => {
     setAsking(false);
     if (changed.includes('phone') && !cleanPhone(d.phone)) return setError('Enter a valid 10-digit mobile number.');
@@ -160,16 +176,15 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
         </dl>
         {!lead.disabled && !lead.deleted_at && <LeadLinks leadId={lead.id} onChange={() => setContacts((n) => n + 1)} />}
         <LeadTimeline lead={lead} version={contacts} />
-        {isAdmin && (
+        {(isAdmin || mayTrash) && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            {lead.deleted_at ? (
-              <Button variant="outline" size="lg" disabled={busy} onClick={() => write({ deleted_at: null }, 'Lead restored')}>Restore from Trash</Button>
-            ) : <>
-              {lead.disabled
-                ? <Button variant="outline" size="lg" disabled={busy} onClick={() => write({ disabled: false }, 'Lead enabled')}>Enable lead</Button>
-                : <HoldButton onHold={() => void write({ disabled: true }, 'Lead disabled')}>Disable lead</HoldButton>}
-              <HoldButton onHold={() => void write({ deleted_at: new Date().toISOString() }, 'Moved to Trash')}>Move to Trash</HoldButton>
-            </>}
+            {mayRestore && <Button variant="outline" size="lg" disabled={busy} onClick={() => void act('PATCH', 'Lead restored', 'restore')}>Restore from Trash</Button>}
+            {mayDelete && <HoldButton onHold={() => void act('DELETE', 'Lead deleted permanently')}>Delete permanently</HoldButton>}
+            {isAdmin && !lead.deleted_at && (lead.disabled
+              ? <Button variant="outline" size="lg" disabled={busy} onClick={() => write({ disabled: false }, 'Lead enabled')}>Enable lead</Button>
+              : <HoldButton onHold={() => void write({ disabled: true }, 'Lead disabled')}>Disable lead</HoldButton>)}
+            {mayTrash && <HoldButton onHold={() => void act('PATCH', 'Moved to Trash', 'trash')}>Move to Trash</HoldButton>}
+            {mayDelete && <p className="w-full text-xs text-muted-foreground">Delete permanently removes this lead and its history. It cannot be undone.</p>}
           </div>
         )}
         </div>

@@ -172,6 +172,14 @@ BEGIN
     RAISE EXCEPTION 'currency defaults are not INR — migration 094 did not apply';
   END IF;
 
+  IF to_regprocedure('public.trash_lead(uuid)') IS NULL
+     OR has_function_privilege('anon', 'public.trash_lead(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'trash_lead is missing or open to anon — migration 097 did not apply';
+  END IF;
+  IF pg_get_functiondef('public.dashboard_overview(integer,text)'::regprocedure) NOT LIKE '%is for admins%' THEN
+    RAISE EXCEPTION 'dashboard_overview has no admin check — migration 097 did not apply';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;

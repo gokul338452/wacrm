@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AuthBrand } from '@/components/brand/quickenrol-logo';
+import { BusinessBrand } from '@/components/brand/quickenrol-logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -54,7 +54,7 @@ export function ApplyForm({ kind, token }: { kind: FormKind; token: string }) {
   return (
     <main className="mx-auto min-h-dvh w-full max-w-xl px-4 py-6 sm:py-10">
       <div className="rounded-xl border border-border bg-card p-4 sm:p-6">
-        <AuthBrand />
+        <BusinessBrand />
         {preview && <p className="mb-4 rounded-lg bg-muted px-3 py-2 text-sm">Preview with sample details. Nothing is saved.</p>}
         {state === 'loading' && <p className="py-8 text-center text-sm text-muted-foreground">Opening your form</p>}
         {state === 'error' && <p className="py-8 text-center text-sm">Could not open the form. <button className="text-primary underline" onClick={load}>Try again</button></p>}

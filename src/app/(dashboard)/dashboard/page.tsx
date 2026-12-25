@@ -4,16 +4,14 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
-import { createClient } from '@/lib/supabase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { canOpenPath } from '@/lib/auth/staff-access'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
-import { loadActivity } from '@/lib/dashboard/queries'
+import { canSeeWhatsAppDashboard } from '@/lib/leads/permissions'
 import type { ActivityItem } from '@/lib/dashboard/types'
 import {
   browserTimeZone,
-  loadOverview,
   needsSetup,
   parseOverviewRange,
   type DashboardOverview,
@@ -30,6 +28,7 @@ import { MessageVolumeCard } from '@/components/dashboard/message-volume-card'
 import { OverviewHeader } from '@/components/dashboard/overview-header'
 import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
+import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 import { TeamCard } from '@/components/dashboard/team-card'
 
 const POLL_MS = 60_000
@@ -43,6 +42,15 @@ export default function DashboardPage() {
   )
 }
 
+/** The server checks the role again, so staff cannot load this by asking directly. */
+async function fetchWhatsApp(days: OverviewRange, withActivity = false) {
+  const q = new URLSearchParams({ days: String(days), tz: browserTimeZone(), ...(withActivity ? { activity: '1' } : {}) })
+  const res = await fetch(`/api/dashboard/whatsapp?${q}`, { cache: 'no-store' })
+  if (!res.ok) throw new Error(`status ${res.status}`)
+  return (await res.json()) as { overview: DashboardOverview; activity: ActivityItem[] | null }
+}
+
+/** Owner and admins only. */
 function WhatsAppOverview() {
   const t = useTranslations('Dashboard.overview')
   const router = useRouter()
@@ -57,33 +65,32 @@ function WhatsAppOverview() {
   const [now, setNow] = useState(() => Date.now())
   const requestRef = useRef(0)
   const debounceRef = useRef<number | null>(null)
+  const activityAsked = useRef(false)
 
   const refresh = useCallback((days: OverviewRange) => {
     const request = ++requestRef.current
-    loadOverview(createClient(), days, browserTimeZone())
+    const first = !activityAsked.current
+    activityAsked.current = true
+    fetchWhatsApp(days, first)
       .then((data) => {
+        if (data.activity) setActivity(data.activity)
         if (request !== requestRef.current) return
-        setOverview(data)
+        setOverview(data.overview)
         setFailed(false)
         setNow(Date.now())
       })
       .catch((err) => {
+        if (first) activityAsked.current = false
         if (request !== requestRef.current) return
         console.error('[dashboard] overview failed:', err)
         setFailed(true)
       })
+      .finally(() => first && setActivityLoading(false))
   }, [])
 
   useEffect(() => {
     refresh(range)
   }, [range, refresh])
-
-  useEffect(() => {
-    loadActivity(createClient(), 50)
-      .then(setActivity)
-      .catch((err) => console.error('[dashboard] activity failed:', err))
-      .finally(() => setActivityLoading(false))
-  }, [])
 
   useEffect(() => {
     const tick = window.setInterval(() => {
@@ -131,12 +138,9 @@ function WhatsAppOverview() {
     [overview, now],
   )
 
-  // Nothing here until WhatsApp is in use. Setting it up lives in Settings.
-  if (!overview || needsSetup(overview.setup)) return null
-
   if (failed && !data) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
+      <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
         <p className="text-sm text-muted-foreground">{t('loadFailed')}</p>
         <Button variant="outline" size="sm" onClick={() => refresh(range)}>
           {t('retry')}
@@ -154,6 +158,10 @@ function WhatsAppOverview() {
         onRangeChange={handleRangeChange}
       />
 
+      {data && needsSetup(data.setup) ? (
+        <SetupChecklist setup={data.setup} />
+      ) : (
+        <>
           <AttentionRow data={data} now={now} onlineCount={onlineCount} />
           <KpiRow data={data} currency={defaultCurrency} />
 
@@ -173,16 +181,18 @@ function WhatsAppOverview() {
           </div>
 
           <ActivityFeed items={activity} loading={activityLoading} />
+        </>
+      )}
     </div>
   )
 }
 
 function DashboardPageInner() {
-  const { canManageMembers } = useAuth()
+  const { accountRole } = useAuth()
   return (
     <div className="space-y-8">
       <LeadsOverview />
-      {canManageMembers && <WhatsAppOverview />}
+      {canSeeWhatsAppDashboard(accountRole) && <WhatsAppOverview />}
     </div>
   )
 }

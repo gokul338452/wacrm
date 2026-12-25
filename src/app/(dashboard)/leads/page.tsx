@@ -9,7 +9,9 @@ import { LeadDialog } from '@/components/leads/lead-dialog';
 import { NewLeadDialog } from '@/components/leads/new-lead-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/hooks/use-auth';
 import { useLeads } from '@/hooks/use-leads';
+import { canAddLead } from '@/lib/leads/permissions';
 import { STAGES, STATUSES, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +19,7 @@ const PAGE = 50;
 
 function Leads() {
   const params = useSearchParams();
+  const { accountRole } = useAuth();
   const { leads, failed, reload, sources, reasons, staff, isAdmin } = useLeads();
   const [status, setStatus] = useState(params.get('status') ?? '');
   const [stage, setStage] = useState(params.get('stage') ?? '');
@@ -48,7 +51,7 @@ function Leads() {
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-bold tracking-tight">{trash ? 'Trash' : isAdmin ? 'Leads' : 'My leads'}</h1>
         {isAdmin && <Button className="max-md:h-11" variant="outline" size="lg" onClick={() => setTrash(!trash)}>{trash ? 'Back to leads' : 'Trash'}</Button>}
-        <Button className="max-md:h-11" size="lg" onClick={() => setAdding(true)}><Plus /> New lead</Button>
+        {canAddLead(accountRole) && <Button className="max-md:h-11" size="lg" onClick={() => setAdding(true)}><Plus /> New lead</Button>}
       </div>
       <div className="flex shrink-0 gap-2">
         <Input className="h-11 min-w-0 flex-1 md:h-9" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search name, phone, course or university" aria-label="Search leads" />

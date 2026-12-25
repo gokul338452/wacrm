@@ -8,6 +8,7 @@ import { TodayCard } from '@/components/leads/today-card';
 import { Ring, percent } from '@/components/ui/ring';
 import { useAuth } from '@/hooks/use-auth';
 import { useLeads } from '@/hooks/use-leads';
+import { greetingFor } from '@/lib/leads/permissions';
 import { istDay } from '@/lib/ist';
 import { STATUSES, boardColumns, statusOf, type LeadStatus } from '@/lib/leads/leads';
 import { cn } from '@/lib/utils';
@@ -19,7 +20,7 @@ const MAIN: { id: LeadStatus; color: string }[] = [
 const REST = STATUSES.filter((s) => !MAIN.some((m) => m.id === s.id));
 
 export function LeadsOverview() {
-  const { profile } = useAuth();
+  const { profile, accountRole, profileLoading } = useAuth();
   const { leads, failed, reload, sources, reasons, staff, isAdmin } = useLeads();
   const [openId, setOpenId] = useState<string | null>(null);
   const [allStages, setAllStages] = useState(false);
@@ -41,7 +42,7 @@ export function LeadsOverview() {
 
   return (
     <section className="mx-auto w-full max-w-7xl space-y-4">
-      <h1 className="truncate text-xl font-bold tracking-tight md:text-2xl">Hi, {profile?.full_name?.trim().split(/\s+/)[0] || 'there'}</h1>
+      <h1 className="truncate text-xl font-bold tracking-tight md:text-2xl">{profileLoading ? 'Hi' : greetingFor(accountRole, profile?.full_name)}</h1>
       {failed && !leads && <button className="min-h-11 text-sm text-destructive underline" onClick={() => void reload()}>Could not load leads. Try again</button>}
 
       <section aria-label="Leads" className={cn(box, 'p-3')}>

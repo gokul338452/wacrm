@@ -76,6 +76,7 @@ export function InviteMemberDialog({
 }: InviteMemberDialogProps) {
   const t = useTranslations('Settings.invite');
   const tRoles = useTranslations('Settings.roles');
+  const tPositions = useTranslations('Settings.positions');
   const { account } = useAuth();
   const [role, setRole] = useState<InviteRole>('agent');
   const [expiry, setExpiry] = useState<string>('7');
@@ -160,13 +161,16 @@ export function InviteMemberDialog({
   }
 
   function whatsappShareUrl(url: string): string {
+    return `https://wa.me/?text=${encodeURIComponent(inviteMessage(url))}`;
+  }
+
+  function inviteMessage(url: string): string {
     // Include the account name so the recipient knows which team
     // they're being invited to before clicking through. This matters
-    // for users in multi-team contexts where "our wacrm account"
+    // for users in multi-team contexts where "our account"
     // wouldn't be enough to disambiguate.
     const accountName = result?.accountName ?? t('fallbackAccountName');
-    const message = t('whatsappMessage', { accountName, expiresInDays: result?.expiresInDays ?? 0, url });
-    return `https://wa.me/?text=${encodeURIComponent(message)}`;
+    return t('whatsappMessage', { role: tPositions(result?.role ?? role), accountName, expiresInDays: result?.expiresInDays ?? 0, url });
   }
 
   return (
@@ -190,7 +194,7 @@ export function InviteMemberDialog({
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
                 {t.rich('inviteCreatedDesc', {
-                  role: tRoles(result.role),
+                  role: tPositions(result.role),
                   days: result.expiresInDays,
                   bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>
                 })}
@@ -216,6 +220,11 @@ export function InviteMemberDialog({
                 </Button>
               </div>
 
+              <div className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-foreground">
+                <p className="mb-1 text-muted-foreground">{t('previewLabel')}</p>
+                <p className="break-words">{inviteMessage(result.url)}</p>
+              </div>
+
               {/* Higher-contrast amber than the original 10% / amber-200.
                   Reviewed against slate-900 to meet WCAG AAA for body
                   text (target ratio 7:1). Border bumped to /50, bg to
@@ -229,7 +238,7 @@ export function InviteMemberDialog({
               </div>
 
               {/* Anchor styled with `buttonVariants` rather than wrapping
-                  in <Button asChild>. The wacrm Button is the Base UI
+                  in <Button asChild>. The shared Button is the Base UI
                   ButtonPrimitive — it has no Radix-style asChild slot.
                   Direct anchor preserves right-click "Open in new tab"
                   behaviour too. */}
@@ -274,17 +283,21 @@ export function InviteMemberDialog({
                   onValueChange={(v) => v && setRole(v as InviteRole)}
                 >
                   <SelectTrigger className="w-full bg-muted border-border text-foreground">
-                    <SelectValue>{tRoles(role)}</SelectValue>
+                    <SelectValue>{tPositions(role)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="admin">{tRoles('admin')}</SelectItem>
-                    <SelectItem value="agent">{tRoles('agent')}</SelectItem>
-                    <SelectItem value="viewer">{tRoles('viewer')}</SelectItem>
+                    <SelectItem value="admin">{tPositions('admin')}</SelectItem>
+                    <SelectItem value="agent">{tPositions('agent')}</SelectItem>
+                    <SelectItem value="viewer">{tPositions('viewer')}</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
                   {tRoles(`${role}Hint` as 'adminHint' | 'agentHint' | 'viewerHint')}
                 </p>
+                <div className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-foreground">
+                  <p className="mb-1 text-muted-foreground">{t('previewLabel')}</p>
+                  <p>{t('preview', { role: tPositions(role) })}</p>
+                </div>
               </div>
 
               <div className="space-y-2">

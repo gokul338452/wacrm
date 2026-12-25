@@ -1,4 +1,8 @@
-# wacrm — open-source WhatsApp CRM
+# Q Control CRM
+
+The CRM of QuickEnrol Education, built on the open-source project wacrm described below.
+
+## wacrm — open-source WhatsApp CRM
 
 > Free, MIT-licensed, self-hosted CRM for WhatsApp® — shared inbox,
 > contacts, sales pipelines, broadcasts, and no-code automations on the

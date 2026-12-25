@@ -29,6 +29,8 @@ export interface Lead {
   disabled: boolean;
   deleted_at: string | null;
   created_at: string;
+  /** Who added it. Empty for older leads and public enquiries. */
+  created_by: string | null;
   admission_by: string | null;
   admission_by_name: string | null;
   admission_at: string | null;

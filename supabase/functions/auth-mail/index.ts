@@ -11,12 +11,36 @@ const json = (status: number, body: unknown) =>
 const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 const COPY: Record<string, { subject: string; line: string; button: string; next: string; type: string }> = {
-  recovery: { subject: 'Reset your Quickenrol CRM password', line: 'We received a request to reset your password. Press the button below to choose a new one.', button: 'Choose a new password', next: '/reset-password', type: 'recovery' },
-  signup: { subject: 'Confirm your Quickenrol CRM account', line: 'Press the button below to confirm your email and join the team.', button: 'Confirm my email', next: '/dashboard', type: 'signup' },
-  invite: { subject: 'Your Quickenrol CRM invite', line: 'You have been invited to the Quickenrol CRM. Press the button below to start.', button: 'Accept invite', next: '/reset-password', type: 'invite' },
-  magiclink: { subject: 'Your Quickenrol CRM sign-in link', line: 'Press the button below to sign in.', button: 'Sign in', next: '/dashboard', type: 'magiclink' },
-  email_change: { subject: 'Confirm your new email for Quickenrol CRM', line: 'Press the button below to confirm the email change on your account.', button: 'Confirm the change', next: '/settings', type: 'email_change' },
+  recovery: { subject: 'Reset your Q Control CRM password', line: 'We received a request to reset your password. Press the button below to choose a new one.', button: 'Choose a new password', next: '/reset-password', type: 'recovery' },
+  signup: { subject: 'Confirm your Q Control CRM account', line: 'Press the button below to confirm your email and join the team.', button: 'Confirm my email', next: '/dashboard', type: 'signup' },
+  invite: { subject: 'Your Q Control CRM invite', line: 'You are invited to join Q Control CRM. Press the button below to start.', button: 'Accept invite', next: '/reset-password', type: 'invite' },
+  magiclink: { subject: 'Your Q Control CRM sign-in link', line: 'Press the button below to sign in.', button: 'Sign in', next: '/dashboard', type: 'magiclink' },
+  email_change: { subject: 'Confirm your new email for Q Control CRM', line: 'Press the button below to confirm the email change on your account.', button: 'Confirm the change', next: '/settings', type: 'email_change' },
 };
+
+// The position someone was invited to, worded as on the invitation page.
+const POSITION: Record<string, string> = { admin: 'Admin', agent: 'Staff (Agent)', viewer: 'Viewer (read only)' };
+
+// A person signing up from an invitation comes back to /join/<token>. Returns that token, if there is one.
+function joinToken(redirectTo: string | null) {
+  try {
+    const u = new URL(redirectTo || '');
+    const m = /^\/join\/([^/?#]+)$/.exec(u.searchParams.get('next') || '');
+    return u.origin === SITE && m ? decodeURIComponent(m[1]) : null;
+  } catch { return null; }
+}
+
+// Only the hash of an invitation token is stored, so look it up the same way.
+async function invitedPosition(admin: ReturnType<typeof createClient>, redirectTo: string | null) {
+  const token = joinToken(redirectTo);
+  if (!token) return null;
+  try {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    const hash = [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const { data } = await admin.from('account_invitations').select('role').eq('token_hash', hash).maybeSingle();
+    return POSITION[String(data?.role)] ?? null;
+  } catch { return null; } // The email still goes out, without the position.
+}
 
 // The link opens the CRM itself with a one-time token, so it works on any phone or browser.
 function link(redirectTo: string, tokenHash: string, c: { next: string; type: string }) {
@@ -29,7 +53,7 @@ function link(redirectTo: string, tokenHash: string, c: { next: string; type: st
   return `${SITE}/auth/callback?token_hash=${encodeURIComponent(tokenHash)}&type=${c.type}&next=${encodeURIComponent(next)}`;
 }
 
-function compose(row: { action: string; token: string | null; token_hash: string | null; redirect_to: string | null }) {
+function compose(row: { action: string; token: string | null; token_hash: string | null; redirect_to: string | null }, position: string | null = null) {
   const shell = (inner: string) => `<div style="font-family:Arial,Helvetica,sans-serif;background:#F3F6FB;padding:24px">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:14px;padding:28px;border:1px solid #E3E8F0">
     <div style="margin-bottom:18px"><img src="https://quickenrol.in/crm/logo.png" alt="Quickenrol" height="36" style="display:block;height:36px;width:auto;border:0"></div>
@@ -40,13 +64,19 @@ function compose(row: { action: string; token: string | null; token_hash: string
   if (row.action === 'reauthentication') {
     const code = esc(row.token || '');
     return {
-      subject: 'Your Quickenrol CRM security code',
+      subject: 'Your Q Control CRM security code',
       html: shell(`<p style="${p}">Use this code to confirm it is you:</p><p style="font-size:26px;font-weight:700;letter-spacing:4px;color:#1F2937;margin:0 0 20px">${code}</p><p style="${small}">If you did not ask for this, you can ignore this email.</p>`),
       text: `Use this code to confirm it is you: ${row.token || ''}\n\nIf you did not ask for this, you can ignore this email.`,
     };
   }
-  const c = COPY[row.action];
-  if (!c || !row.token_hash) return null;
+  const base = COPY[row.action];
+  if (!base || !row.token_hash) return null;
+  const invited = position && (row.action === 'signup' || row.action === 'invite');
+  const c = invited ? {
+    ...base,
+    subject: `You are invited to join Q Control CRM as ${position}`,
+    line: `You are invited to join Q Control CRM as ${position}. ${row.action === 'signup' ? 'Press the button below to confirm your email and accept.' : 'Press the button below to start.'}`,
+  } : base;
   const url = link(row.redirect_to || '', row.token_hash, c);
   const note = 'This link works once and expires soon. If you did not ask for it, you can ignore this email.';
   return {
@@ -73,7 +103,7 @@ Deno.serve(async (req: Request) => {
       if (!data) return json(404, { ok: false, error: 'not found or already sent' });
       // The one-time token leaves the queue as soon as the email has been handed over.
       await admin.from('auth_mail_outbox').update({ token: null, token_hash: null }).eq('id', id);
-      const m = compose(data);
+      const m = compose(data, await invitedPosition(admin, data.redirect_to));
       if (!m) return json(422, { ok: false, error: 'nothing to send' });
       return json(200, { ok: true, to: data.to_email, ...m });
     }

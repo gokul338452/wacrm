@@ -5,16 +5,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { useAuth } from '@/hooks/use-auth';
-import type { Named } from '@/hooks/use-leads';
-import { createClient } from '@/lib/supabase/client';
+import { callLeads, type Named } from '@/hooks/use-leads';
 import { cleanPhone } from '@/lib/leads/leads';
 import { Field, Pick } from './fields';
 
 export function NewLeadDialog({ open, onClose, onSaved, sources, staff, isAdmin }: {
   open: boolean; onClose: () => void; onSaved: () => void; sources: Named[]; staff: Named[]; isAdmin: boolean;
 }) {
-  const { user, accountId } = useAuth();
   const [error, setError] = useState('');
   const [noName, setNoName] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,14 +30,13 @@ export function NewLeadDialog({ open, onClose, onSaved, sources, staff, isAdmin 
       return setError('No name entered. Press Save lead again to save without a name.');
     }
     setBusy(true);
-    const { error: err } = await createClient().from('leads').insert({
-      account_id: accountId, name: v('name') || null, phone, email: v('email') || null,
-      course: v('course'), university: v('university'), location: v('location') || null,
-      source_id: v('source') || null, created_by: user?.id,
-      assigned_to: isAdmin ? v('assign') || null : user?.id,
+    // The server sets who added it, and gives a staff member's lead to them.
+    const problem = await callLeads('', 'POST', {
+      name: v('name'), phone, email: v('email'), course: v('course'), university: v('university'), location: v('location'),
+      source_id: v('source'), ...(isAdmin ? { assigned_to: v('assign') } : {}),
     });
     setBusy(false);
-    if (err) return setError(err.code === '23505' ? 'This number is already in the CRM, so it was not added again.' : err.message);
+    if (problem) return setError(problem);
     toast.success('Lead saved');
     setError('');
     setNoName(false);

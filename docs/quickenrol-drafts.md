@@ -42,12 +42,14 @@ Never collects Aadhaar, bank details or OTPs. Never promises a job.
 | --- | --- | --- |
 | `owner` | Gokul | Everything |
 | `admin` | Manager | Everything except deleting the account or transferring ownership |
-| `agent` | Sales team | Leads and follow-ups assigned to them |
+| `agent` | Sales team | Leads and follow-ups assigned to them. Can add leads, and move to Trash only leads they added |
 | `viewer` | Read-only | Cannot change anything; the lead rules currently show viewers no leads |
 
 Inbox, contacts, pipelines (deals), broadcasts, automations, flows and AI agents
 are for the owner and admins only (`src/lib/auth/staff-access.ts`, migrations
 091 and 092). Sales staff get their work through assigned **leads**.
+Only the owner and admins can restore or permanently delete a lead, or see the
+WhatsApp area of the dashboard (`src/lib/leads/permissions.ts`, migration 097).
 
 ## WhatsApp
 

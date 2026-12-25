@@ -79,9 +79,8 @@ export default function JoinPage() {
   const params = useParams<{ token: string }>();
   const token = params?.token;
   const t = useTranslations('JoinPage');
-  // Role labels are shared with Settings → Members so the invite page
-  // and the member list always agree on what a role is called.
-  const tRoles = useTranslations('Settings.roles');
+  // The position is worded the same way as in the invitation message.
+  const tPositions = useTranslations('Settings.positions');
 
   const [peek, setPeek] = useState<PeekResult | null>(null);
   // Local auth probe — the AuthProvider lives inside the (dashboard)
@@ -292,15 +291,15 @@ export default function JoinPage() {
       </div>
       <CardTitle className="text-xl text-foreground">
         {t.rich('invitedTo', {
-          name: peek.account_name,
-          account: (chunks) => <span className="text-primary">{chunks}</span>,
+          role: tPositions(peek.role),
+          badge: (chunks) => <span className="text-primary">{chunks}</span>,
         })}
       </CardTitle>
       <CardDescription className="text-muted-foreground">
         {t.rich('joinAs', {
-          role: tRoles(peek.role),
+          name: peek.account_name,
           date: formatDate(peek.expires_at),
-          badge: (chunks) => (
+          account: (chunks) => (
             <span className="inline-flex items-center gap-1 text-foreground">
               <ShieldCheck className="size-3.5 text-primary" />
               {chunks}
