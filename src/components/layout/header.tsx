@@ -24,10 +24,11 @@ const pageTitles: Record<string, string> = {
   "/follow-ups": "followUps",
   "/inbox": "inbox",
   "/notifications": "notifications",
-  "/contacts": "contacts",
+  "/activity": "activity",
   "/pipelines": "pipelines",
   "/broadcasts": "broadcasts",
   "/automations": "automations",
+  "/flows": "flows",
   "/settings": "settings",
 };
 

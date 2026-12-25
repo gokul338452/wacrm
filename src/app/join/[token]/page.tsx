@@ -59,6 +59,7 @@ import {
   type PeekFailReason,
   type PeekResult,
 } from '@/lib/auth/peek-result';
+import { formatDate } from '@/lib/ist';
 
 // Message keys per peek failure reason — resolved through `t` inside
 // the component (hooks can't run at module level). Snake_case reasons
@@ -298,11 +299,7 @@ export default function JoinPage() {
       <CardDescription className="text-muted-foreground">
         {t.rich('joinAs', {
           role: tRoles(peek.role),
-          date: new Date(peek.expires_at).toLocaleDateString(undefined, {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-          }),
+          date: formatDate(peek.expires_at),
           badge: (chunks) => (
             <span className="inline-flex items-center gap-1 text-foreground">
               <ShieldCheck className="size-3.5 text-primary" />

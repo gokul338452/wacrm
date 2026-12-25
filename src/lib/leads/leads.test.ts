@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPhone, dialNumber, dueOf, followupForStage, stagesFor } from './leads';
+import { addDays, formatDate, istDay, istMoment } from '@/lib/ist';
+import { STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, moveTo, nextFreeDay, stagesFor, type Lead } from './leads';
 
-const now = new Date(2026, 11, 25, 15, 0);
+const at = (day: string, time: string) => new Date(istMoment(day, time));
+const now = at('2026-12-25', '15:00');
+const lead = (p: Partial<Lead>) => ({ id: 'x', status: 'interested', stage: null, assigned_to: null, next_followup: null, disabled: false, deleted_at: null, ...p }) as Lead;
 describe('leads', () => {
   it('cleans Indian mobile numbers', () => {
     expect(cleanPhone('+91 98765 43210')).toBe('9876543210');
@@ -11,16 +14,54 @@ describe('leads', () => {
   });
   it('sorts follow-ups by due day', () => {
     const l = (d: Date | null, status = 'follow_up' as const) => ({ status, disabled: false, next_followup: d && d.toISOString() });
-    expect(dueOf(l(new Date(2026, 11, 24, 23)), now)).toBe('overdue');
-    expect(dueOf(l(new Date(2026, 11, 25, 9)), now)).toBe('today');
-    expect(dueOf(l(new Date(2026, 11, 26, 0)), now)).toBe('upcoming');
+    expect(dueOf(l(at('2026-12-24', '23:59')), now)).toBe('overdue');
+    expect(dueOf(l(at('2026-12-25', '00:00')), now)).toBe('today');
+    expect(dueOf(l(at('2026-12-26', '00:00')), now)).toBe('upcoming');
     expect(dueOf(l(null), now)).toBe('none');
     expect(dueOf({ ...l(null), status: 'admission_done' }, now)).toBeNull();
   });
   it('suggests a follow-up from the stage', () => {
-    expect(new Date(followupForStage('deciding', now)!)).toEqual(new Date(2026, 11, 28, 10));
-    expect(new Date(followupForStage('busy', now)!)).toEqual(new Date(2026, 11, 25, 18));
+    expect(followupForStage('deciding', now)).toBe(istMoment('2026-12-28', '10:00'));
+    expect(followupForStage('busy', now)).toBe(istMoment('2026-12-25', '18:00'));
     expect(followupForStage('call_back', now)).toBeNull();
-    expect(stagesFor('admission_done')).toEqual([]);
+    expect(stagesFor('admission_done')).toEqual([{ id: 'converted', label: 'Converted' }]);
+  });
+  it('writes dates in India time as "26 Dec 2026"', () => {
+    expect(formatDate('2026-12-25T18:30:00Z')).toBe('26 Dec 2026');
+    expect(formatDate('2026-12-25T18:29:00Z', true)).toBe('25 Dec 2026, 11:59 PM');
+    expect(formatDate(null)).toBe('');
+    expect(istDay('2026-12-31T18:30:00Z')).toBe('2027-01-01');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+  it('counts follow-ups per person per day and finds the next free day', () => {
+    const on = (d: string, p: Partial<Lead> = {}) => lead({ next_followup: istMoment(d, '10:00'), assigned_to: 'a', ...p });
+    const full = Array.from({ length: 5 }, (_, i) => on('2026-12-28', { id: `l${i}` }));
+    const all = [...full, on('2026-12-28', { assigned_to: 'b' }), on('2026-12-29'), on('2026-12-28', { status: 'admission_done' }), on('2026-12-28', { disabled: true })];
+    expect(dayCounts(all, 'a')).toEqual({ '2026-12-28': 5, '2026-12-29': 1 });
+    expect(dayCounts(all, 'a', 'l0')['2026-12-28']).toBe(4);
+    expect(nextFreeDay(dayCounts(all, 'a'), '2026-12-28')).toBe('2026-12-29');
+    expect(followupForStage('deciding', now, dayCounts(all, 'a'))).toBe(istMoment('2026-12-29', '10:00'));
+    expect(followupForStage('busy', now, { '2026-12-25': 5 })).toBe(istMoment('2026-12-26', '10:00'));
+  });
+  it('puts every lead in one pipeline column', () => {
+    const all = [lead({}), lead({ stage: 'processing' }), lead({ status: 'admission_done' }), lead({ status: 'admission_done', stage: 'converted' }), lead({ status: 'not_interested' }), lead({ status: 'follow_up', stage: 'deciding' }), lead({ status: 'not_picked_up' })];
+    const cols = boardColumns(all);
+    expect(cols.reduce((n, c) => n + c.leads.length, 0)).toBe(all.length);
+    expect(cols.find((c) => c.id === 'converted')!.leads).toHaveLength(2);
+    expect(cols.map((c) => c.id).slice(-3)).toEqual(['processing', 'converted', 'not_interested']);
+    expect(cols.some((c) => c.id === 'deciding')).toBe(true);
+    expect(cols.some((c) => c.id === 'busy')).toBe(false);
+  });
+  it('moves a lead to a stage its status allows', () => {
+    expect(moveTo('converted', lead({}))).toEqual({ status: 'admission_done', stage: 'converted' });
+    expect(moveTo('fee_discussion', lead({ status: 'not_picked_up' }))).toEqual({ status: 'interested', stage: 'fee_discussion' });
+    expect(moveTo('call_back', lead({ status: 'not_picked_up' }))).toEqual({ status: 'follow_up', stage: 'call_back' });
+    expect(moveTo('call_back', lead({}))).toEqual({ status: 'interested', stage: 'call_back' });
+    expect(moveTo('none', lead({ status: 'admission_done' }))).toBeNull();
+    for (const id of Object.keys(STAGES)) expect(STAGES[id].on).toContain(moveTo(id, lead({}))!.status);
+  });
+  it('describes history in plain words', () => {
+    expect(describeActivity({ action: 'stage_changed', details: { from: 'processing', to: 'converted' } })).toBe('Stage: Processing to Converted');
+    expect(describeActivity({ action: 'admission_recorded', details: { to: 'Asha' } })).toBe('Admission taken by Asha');
   });
 });

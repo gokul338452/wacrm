@@ -1,3 +1,7 @@
+import { addDays, formatDate, istDay, istMoment, istTime } from '@/lib/ist';
+
+export { formatDate };
+
 export type LeadStatus = 'interested' | 'follow_up' | 'not_picked_up' | 'admission_done' | 'not_interested';
 
 export interface Lead {
@@ -24,6 +28,11 @@ export interface Lead {
   disabled: boolean;
   deleted_at: string | null;
   created_at: string;
+  admission_by: string | null;
+  admission_by_name: string | null;
+  admission_at: string | null;
+  /** Only ever sent, to let an admin go over the daily limit. Always read back as false. */
+  followup_override?: boolean;
 }
 
 export const STATUSES: { id: LeadStatus; label: string; dot: string }[] = [
@@ -45,6 +54,7 @@ export const STAGES: Record<string, Stage> = {
   documents_pending: { label: 'Documents Pending', days: 2, on: ['interested'] },
   ready_to_join: { label: 'Ready to Join', days: 1, on: ['interested'] },
   processing: { label: 'Processing', days: 2, on: ['interested'] },
+  converted: { label: 'Converted', on: ['admission_done'] },
   deciding: { label: 'Deciding', days: 3, on: ['follow_up'] },
   comparing: { label: 'Comparing Universities', days: 3, on: ['follow_up'] },
   waiting_result: { label: 'Waiting for Result', days: 7, on: ['follow_up'] },
@@ -60,28 +70,97 @@ export const stagesFor = (status: LeadStatus) =>
     .filter(([, s]) => s.on.includes(status))
     .map(([id, s]) => ({ id, label: s.on.length > 1 ? `${s.label} (common)` : s.label }));
 
-/** Follow-up time suggested by a stage: 10 AM some days later, or 6 PM today for "Busy". */
-export function followupForStage(stage: string, now = new Date()): string | null {
-  const s = STAGES[stage];
-  if (!s || (!s.days && !s.soon)) return null;
-  const d = new Date(now);
-  if (s.soon && now.getHours() < 18) d.setHours(18, 0, 0, 0);
-  else {
-    d.setDate(d.getDate() + (s.days ?? 1));
-    d.setHours(10, 0, 0, 0);
+const OPEN: LeadStatus[] = ['interested', 'follow_up', 'not_picked_up'];
+export const isOpen = (l: Pick<Lead, 'status'>) => OPEN.includes(l.status);
+
+/** The database holds the same limit (leads_rules). */
+export const DAILY_LIMIT = 5;
+export type DayCounts = Record<string, number>;
+/** Open follow-ups one person has on each India day. Unassigned leads share one list. */
+export function dayCounts(leads: Lead[], assignee: string | null, exceptId?: string): DayCounts {
+  const n: DayCounts = {};
+  for (const l of leads) {
+    if (l.id === exceptId || (l.assigned_to ?? null) !== (assignee || null) || !l.next_followup || !isOpen(l) || l.disabled || l.deleted_at) continue;
+    const day = istDay(l.next_followup);
+    n[day] = (n[day] ?? 0) + 1;
   }
-  return d.toISOString();
+  return n;
+}
+export function nextFreeDay(counts: DayCounts, from: string): string {
+  let day = from;
+  while ((counts[day] ?? 0) >= DAILY_LIMIT) day = addDays(day, 1);
+  return day;
 }
 
-const OPEN: LeadStatus[] = ['interested', 'follow_up', 'not_picked_up'];
+/** Follow-up suggested by a stage: 10 AM some days later, or 6 PM today for "Busy", moved on if that day is full. */
+export function followupForStage(stage: string, now = new Date(), counts: DayCounts = {}): string | null {
+  const s = STAGES[stage];
+  if (!s || (!s.days && !s.soon)) return null;
+  const today = istDay(now);
+  if (s.soon && istTime(now) < '18:00' && (counts[today] ?? 0) < DAILY_LIMIT) return istMoment(today, '18:00');
+  return istMoment(nextFreeDay(counts, addDays(today, s.days ?? 1)), '10:00');
+}
+
 export type Due = 'overdue' | 'today' | 'upcoming' | 'none';
 export function dueOf(l: Pick<Lead, 'status' | 'next_followup' | 'disabled'>, now = new Date()): Due | null {
-  if (!OPEN.includes(l.status) || l.disabled) return null;
+  if (!isOpen(l) || l.disabled) return null;
   if (!l.next_followup) return 'none';
-  const t = new Date(l.next_followup).getTime();
-  const start = new Date(now).setHours(0, 0, 0, 0);
-  const end = new Date(now).setHours(24, 0, 0, 0);
-  return t < start ? 'overdue' : t < end ? 'today' : 'upcoming';
+  const day = istDay(l.next_followup);
+  const today = istDay(now);
+  return day < today ? 'overdue' : day === today ? 'today' : 'upcoming';
+}
+
+/** An admission counts as Converted even if it was recorded before that stage existed. */
+export const stageOf = (l: Pick<Lead, 'status' | 'stage'>) => l.stage ?? (l.status === 'admission_done' ? 'converted' : null);
+
+const MAIN_STAGES = ['call_back', 'details_sent', 'fee_discussion', 'loan_needed', 'documents_pending', 'ready_to_join', 'processing', 'converted'];
+export interface BoardColumn { id: string; label: string; leads: Lead[] }
+/** Every lead sits in exactly one column, so the columns add up to the total. */
+export function boardColumns(leads: Lead[]): BoardColumn[] {
+  const by: Record<string, Lead[]> = {};
+  for (const l of leads) (by[l.status === 'not_interested' ? 'not_interested' : stageOf(l) ?? 'none'] ??= []).push(l);
+  const extra = Object.keys(STAGES).filter((s) => !MAIN_STAGES.includes(s) && by[s]);
+  return ['none', ...extra, ...MAIN_STAGES, 'not_interested'].map((id) => ({
+    id, label: id === 'none' ? 'No stage yet' : id === 'not_interested' ? 'Not Interested' : STAGES[id].label, leads: by[id] ?? [],
+  }));
+}
+/** What to save when a lead moves to a column, or null if it cannot go there. */
+export function moveTo(column: string, lead: Pick<Lead, 'status' | 'stage'>): Pick<Lead, 'status' | 'stage'> | null {
+  if (column === 'not_interested') return { status: 'not_interested', stage: null };
+  if (column === 'none') return isOpen(lead) ? { status: lead.status, stage: null } : null;
+  const on = STAGES[column]?.on;
+  if (!on) return null;
+  const status = on.includes(lead.status) ? lead.status : on.length > 1 && lead.status !== 'admission_done' ? 'follow_up' : on[0];
+  return { status, stage: column };
+}
+
+export interface LeadActivity {
+  id: string; lead_id: string; action: string; actor_name: string | null; created_at: string;
+  details: { from?: string; to?: string; text?: string; count?: number; kind?: string };
+}
+const label = (v?: string) => (v ? STATUSES.find((s) => s.id === v)?.label ?? STAGES[v]?.label ?? v : '');
+export function describeActivity(a: Pick<LeadActivity, 'action' | 'details'>): string {
+  const { from, to, text, count } = a.details ?? {};
+  switch (a.action) {
+    case 'lead_created': return 'Lead created';
+    case 'status_changed': return `Status: ${from ? `${label(from)} to ` : ''}${label(to)}`;
+    case 'stage_changed': return `Stage: ${from ? `${label(from)} to ` : ''}${label(to)}`;
+    case 'admission_recorded': return `Admission taken by ${to}`;
+    case 'note_updated': return text ? `Note: ${text}` : 'Note updated';
+    case 'followup_set': return `Follow-up set for ${formatDate(to, true)}`;
+    case 'followup_cleared': return 'Follow-up date removed';
+    case 'followup_limit_override': return `Daily limit passed by an admin (${count} on ${formatDate(to)})`;
+    case 'lead_assigned': return to ? `Assigned to ${to}` : 'Assigned';
+    case 'lead_unassigned': return 'Unassigned';
+    case 'call_opened': return 'Call started from the CRM';
+    case 'whatsapp_opened': return 'WhatsApp opened from the CRM';
+    case 'details_updated': return 'Details updated';
+    case 'lead_disabled': return 'Lead disabled';
+    case 'lead_enabled': return 'Lead enabled';
+    case 'lead_moved_to_trash': return 'Moved to Trash';
+    case 'lead_restored': return 'Restored from Trash';
+    default: { const s = a.action.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
+  }
 }
 
 /** A 10-digit Indian mobile number, or null. Accepts +91 and a leading 0. */
@@ -94,16 +173,4 @@ export function cleanPhone(raw: string): string | null {
 export function dialNumber(phone: string): string {
   const d = phone.replace(/\D/g, '');
   return d.length === 10 ? `91${d}` : d;
-}
-export const formatDate = (iso: string | null, time = false) =>
-  iso
-    ? new Date(iso).toLocaleString('en-IN', {
-        day: 'numeric', month: 'short', year: 'numeric',
-        ...(time ? { hour: 'numeric', minute: '2-digit' } : {}),
-      })
-    : '';
-export function toLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }

@@ -20,6 +20,7 @@
     "title": "Modelo de CRM para WhatsApp",
     "primaryNav": "Principal",
     "leads": "Leads",
+    "activity": "Atividade",
     "followUps": "Acompanhamentos",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
@@ -47,6 +48,8 @@
   },
   "Header": {
     "leads": "Leads",
+    "activity": "Atividade",
+    "flows": "Fluxos",
     "followUps": "Acompanhamentos",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",

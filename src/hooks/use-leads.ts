@@ -8,6 +8,13 @@ import type { Lead } from '@/lib/leads/leads';
 
 export interface Named { id: string; name: string }
 
+/** Records that Call or WhatsApp was tapped. The link itself opens either way. */
+export function logContact(leadId: string, kind: 'call' | 'whatsapp') {
+  void createClient().rpc('log_lead_contact', { p_lead: leadId, p_kind: kind }).then(({ error }) => {
+    if (error) console.error('[leads] contact not recorded:', error.message);
+  });
+}
+
 /** Leads the signed-in person may see (the database decides), kept live. */
 export function useLeads() {
   const { accountId, canManageMembers } = useAuth();
@@ -39,12 +46,10 @@ export function useLeads() {
     void db.from('lost_reasons').select('id,name').order('name').then((r) =>
       setReasons((r.data ?? []).sort((a, b) => Number(a.name === 'Other') - Number(b.name === 'Other'))),
     );
-    if (canManageMembers) {
-      void fetch('/api/account/members', { cache: 'no-store' })
-        .then((r) => r.json())
-        .then((d) => setStaff((d.members ?? []).map((m: { user_id: string; full_name: string | null; email?: string }) => ({ id: m.user_id, name: m.full_name || m.email || 'Staff' }))))
-        .catch(() => {});
-    }
+    void fetch('/api/account/members', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => setStaff((d.members ?? []).map((m: { user_id: string; full_name: string | null; email?: string }) => ({ id: m.user_id, name: m.full_name || m.email || 'Staff' }))))
+      .catch(() => {});
     const later = () => {
       if (timer.current) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void reload(), 500);
@@ -56,7 +61,7 @@ export function useLeads() {
       if (timer.current) window.clearTimeout(timer.current);
       void db.removeChannel(ch);
     };
-  }, [accountId, canManageMembers, reload]);
+  }, [accountId, reload]);
 
   return { leads, failed, reload, sources, reasons, staff, isAdmin: canManageMembers };
 }

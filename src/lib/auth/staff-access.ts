@@ -4,7 +4,6 @@ import { canEditSettings, type AccountRole } from "./roles";
 export const ADMIN_ONLY_PATHS = [
   "/inbox",
   "/contacts",
-  "/pipelines",
   "/broadcasts",
   "/automations",
   "/flows",

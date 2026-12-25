@@ -31,6 +31,7 @@ import {
   AccordionContent,
 } from '@/components/ui/accordion';
 import type { WhatsAppConfig as WhatsAppConfigType } from '@/types';
+import { formatDate } from '@/lib/ist';
 
 const MASKED_TOKEN = '••••••••••••••••';
 
@@ -687,7 +688,7 @@ export function WhatsAppConfig() {
                   dangerouslySetInnerHTML={{
                     __html: t('subscribedSince', {
                       date: config.registered_at
-                        ? new Date(config.registered_at).toLocaleString()
+                        ? formatDate(config.registered_at, true)
                         : t('unknownDate'),
                     }),
                   }}

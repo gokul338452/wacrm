@@ -12,6 +12,8 @@ describe("canOpenPath", () => {
       expect(canOpenPath(role, "/contacts")).toBe(false);
       expect(canOpenPath(role, "/leads")).toBe(true);
       expect(canOpenPath(role, "/follow-ups")).toBe(true);
+      expect(canOpenPath(role, "/pipelines")).toBe(true);
+      expect(canOpenPath(role, "/activity")).toBe(true);
     }
   });
   it("lets the owner and admins in", () => {

@@ -133,7 +133,6 @@ describe('setup', () => {
   it('reports each step and where to finish it', () => {
     expect(setupSteps(base).map((s) => [s.id, s.done])).toEqual([
       ['whatsapp', true],
-      ['contacts', false],
       ['template', false],
       ['teammate', false],
     ])

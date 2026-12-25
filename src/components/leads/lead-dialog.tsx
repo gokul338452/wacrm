@@ -1,47 +1,44 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { MessageCircle, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import type { Named } from '@/hooks/use-leads';
+import { logContact, type Named } from '@/hooks/use-leads';
 import { createClient } from '@/lib/supabase/client';
-import { STAGES, STATUSES, cleanPhone, dialNumber, followupForStage, formatDate, stagesFor, statusOf, toLocalInput, type Lead, type LeadStatus } from '@/lib/leads/leads';
+import { DAILY_LIMIT, STATUSES, cleanPhone, dayCounts, dialNumber, followupForStage, formatDate, isOpen, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
+import { istDay } from '@/lib/ist';
 import { Field, Pick } from './fields';
+import { FollowUpPicker } from './follow-up-picker';
 import { HoldButton } from './hold-button';
+import { LeadTimeline } from './lead-timeline';
 
-interface Activity { id: string; action: string; details: { from?: string; to?: string }; created_at: string }
-const EDITABLE = ['name', 'phone', 'phone2', 'email', 'course', 'university', 'location', 'source_id', 'status', 'stage', 'lost_reason_id', 'assigned_to', 'next_followup', 'note', 'wants_loan'] as const;
-
-function describe(a: Activity): string {
-  const to = a.details?.to;
-  if (a.action === 'status_changed' && to) return `Status: ${statusOf(to as LeadStatus)?.label ?? to}`;
-  if (a.action === 'stage_changed' && to) return `Stage: ${STAGES[to]?.label ?? to}`;
-  if (a.action === 'followup_set' && to) return `Follow-up set for ${formatDate(to, true)}`;
-  const s = a.action.replace(/_/g, ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+const EDITABLE = ['name', 'phone', 'phone2', 'email', 'course', 'university', 'location', 'source_id', 'status', 'stage', 'lost_reason_id', 'assigned_to', 'next_followup', 'note', 'wants_loan', 'admission_by'] as const;
 
 /** Mount with key={lead.id} so each lead starts from its own values. */
-export function LeadDialog({ lead, onClose, onSaved, sources, reasons, staff, isAdmin }: {
-  lead: Lead; onClose: () => void; onSaved: () => void; sources: Named[]; reasons: Named[]; staff: Named[]; isAdmin: boolean;
+export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, staff, isAdmin }: {
+  lead: Lead; leads: Lead[]; onClose: () => void; onSaved: () => void; sources: Named[]; reasons: Named[]; staff: Named[]; isAdmin: boolean;
 }) {
   const [base] = useState(lead);
   const [d, setD] = useState(lead);
   const [error, setError] = useState('');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [log, setLog] = useState<Activity[]>([]);
-  useEffect(() => {
-    void createClient().from('lead_activity').select('id,action,details,created_at').eq('lead_id', lead.id)
-      .order('created_at', { ascending: false }).limit(15).then((r) => setLog((r.data ?? []) as Activity[]));
-  }, [lead.id]);
+  const [overLimit, setOverLimit] = useState(false);
+  const [contacts, setContacts] = useState(0);
 
   const changed = EDITABLE.filter((k) => (d[k] ?? '') !== (base[k] ?? ''));
   const set = (patch: Partial<Lead>) => { setError(''); setD((p) => ({ ...p, ...patch })); };
+  const counts = dayCounts(leads, d.assigned_to, lead.id);
+  // The same test as the database: a new day, a new owner, or a closed lead opened again.
+  const day = d.next_followup ? istDay(d.next_followup) : '';
+  const needsSlot = !!day && day >= istDay() && isOpen(d) && !lead.disabled && !lead.deleted_at
+    && (day !== (base.next_followup ? istDay(base.next_followup) : '') || (d.assigned_to || null) !== (base.assigned_to || null) || !isOpen(base));
+  const full = needsSlot && (counts[day] ?? 0) >= DAILY_LIMIT;
+  const contacted = (kind: 'call' | 'whatsapp') => { logContact(lead.id, kind); window.setTimeout(() => setContacts((n) => n + 1), 1500); };
   const close = () => (changed.length ? setAsking(true) : onClose());
 
   const write = async (patch: Partial<Lead>, message: string) => {
@@ -65,6 +62,8 @@ export function LeadDialog({ lead, onClose, onSaved, sources, reasons, staff, is
     // A lead marked Not Interested saves without any other detail.
     if (d.status !== 'not_interested' && (!d.course?.trim() || !d.university?.trim()) && changed.some((k) => k === 'course' || k === 'university'))
       return setError('Course and university are required.');
+    if (full && !overLimit) return setError('That day already has 5 follow-ups. Choose another day' + (isAdmin ? ', or press Schedule anyway.' : '.'));
+    if (full) patch.followup_override = true;
     void write(patch, 'Lead saved');
   };
   const text = (k: 'name' | 'phone' | 'phone2' | 'email' | 'course' | 'university' | 'location', label: string, extra?: object) => (
@@ -74,37 +73,40 @@ export function LeadDialog({ lead, onClose, onSaved, sources, reasons, staff, is
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) close(); }}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl [&_input]:text-foreground [&_textarea]:text-foreground">
-        <DialogHeader><DialogTitle>Lead details</DialogTitle></DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl [&_input]:text-foreground [&_textarea]:text-foreground">
+        <DialogHeader className="shrink-0 border-b border-border p-4"><DialogTitle>Lead details</DialogTitle></DialogHeader>
         {asking && (
-          <div role="alertdialog" aria-label="Unsaved changes" className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted p-3">
+          <div role="alertdialog" aria-label="Unsaved changes" className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-muted p-3">
             <span className="flex-1 text-sm font-medium">You have unsaved changes.</span>
             <Button size="sm" onClick={save}>Save</Button>
             <Button size="sm" variant="destructive" onClick={onClose}>Discard</Button>
             <Button size="sm" variant="outline" onClick={() => setAsking(false)}>Stay</Button>
           </div>
         )}
-        {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="shrink-0 bg-destructive/10 px-4 py-2 text-sm text-destructive">{error}</p>}
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         <Field label="Notes"><Textarea rows={3} value={d.note ?? ''} onChange={(e) => set({ note: e.target.value })} /></Field>
         {text('name', 'Name')}
         <div className="flex gap-2">
-          <a className={link} href={`tel:+${dialNumber(base.phone)}`}><Phone /> Call</a>
-          <a className={link} href={`https://wa.me/${dialNumber(base.phone)}`} target="_blank" rel="noreferrer"><MessageCircle /> WhatsApp</a>
+          <a className={link} href={`tel:+${dialNumber(base.phone)}`} onClick={() => contacted('call')}><Phone /> Call</a>
+          <a className={link} href={`https://wa.me/${dialNumber(base.phone)}`} target="_blank" rel="noreferrer" onClick={() => contacted('whatsapp')}><MessageCircle /> WhatsApp</a>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Status">
-            <Pick value={d.status} onChange={(e) => set({ status: e.target.value as LeadStatus, stage: null, lost_reason_id: null })}>
+            <Pick value={d.status} onChange={(e) => { const status = e.target.value as LeadStatus; set({ status, stage: status === 'admission_done' ? 'converted' : null, lost_reason_id: null }); }}>
               {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </Pick>
           </Field>
           {stagesFor(d.status).length > 0 && (
             <Field label="Stage">
-              <Pick value={d.stage ?? ''} onChange={(e) => {
-                const next = followupForStage(e.target.value);
+              <Pick value={stageOf(d) ?? ''} onChange={(e) => {
+                if (e.target.value === 'converted') return set({ status: 'admission_done', stage: 'converted', lost_reason_id: null });
+                const next = followupForStage(e.target.value, new Date(), counts);
                 set({ stage: e.target.value || null, ...(next ? { next_followup: next } : {}) });
               }}>
-                <option value="">Set stage</option>
+                {d.status !== 'admission_done' && <option value="">Set stage</option>}
                 {stagesFor(d.status).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                {d.status !== 'admission_done' && <option value="converted">Converted (admission done)</option>}
               </Pick>
             </Field>
           )}
@@ -116,9 +118,17 @@ export function LeadDialog({ lead, onClose, onSaved, sources, reasons, staff, is
               </Pick>
             </Field>
           )}
-          <Field label="Next follow-up">
-            <Input type="datetime-local" value={toLocalInput(d.next_followup)} onChange={(e) => set({ next_followup: e.target.value ? new Date(e.target.value).toISOString() : null })} />
-          </Field>
+          {d.status === 'admission_done' && (
+            <Field label="Admission taken by">
+              <Pick value={d.admission_by ?? ''} onChange={(e) => set({ admission_by: e.target.value || null })}>
+                <option value="">{base.status === 'admission_done' ? 'Not recorded' : 'You (set when saved)'}</option>
+                {d.admission_by && !staff.some((s) => s.id === d.admission_by) && <option value={d.admission_by}>{d.admission_by_name ?? 'Former member'}</option>}
+                {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Pick>
+            </Field>
+          )}
+          {isOpen(d) && <FollowUpPicker value={d.next_followup} onChange={(next_followup) => { setOverLimit(false); set({ next_followup }); }}
+            counts={counts} full={full} allowed={overLimit} onAllow={() => { setError(''); setOverLimit(true); }} isAdmin={isAdmin} />}
           {text('phone', isAdmin ? 'Phone' : 'Phone (admin can change)', { type: 'tel', readOnly: !isAdmin })}
           {text('phone2', 'Second phone', { type: 'tel' })}
           {text('course', 'Course')}
@@ -134,7 +144,7 @@ export function LeadDialog({ lead, onClose, onSaved, sources, reasons, staff, is
           )}
           {isAdmin && (
             <Field label="Assign to">
-              <Pick value={d.assigned_to ?? ''} onChange={(e) => set({ assigned_to: e.target.value || null })}>
+              <Pick value={d.assigned_to ?? ''} onChange={(e) => { setOverLimit(false); set({ assigned_to: e.target.value || null }); }}>
                 <option value="">{lead.old_assignee ? `Unassigned (old CRM: ${lead.old_assignee})` : 'Unassigned'}</option>
                 {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </Pick>
@@ -142,15 +152,12 @@ export function LeadDialog({ lead, onClose, onSaved, sources, reasons, staff, is
           )}
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={d.wants_loan} onChange={(e) => set({ wants_loan: e.target.checked })} /> Wants an education loan</label>
-        <Button size="lg" disabled={busy || !changed.length} onClick={save}>{busy ? 'Saving…' : 'Save details'}</Button>
-        <p className="text-xs text-muted-foreground">
-          Enquiry {formatDate(lead.created_at)}{lead.assigned_at ? ` · Assigned ${formatDate(lead.assigned_at)}` : ''}{lead.last_followup_at ? ` · Last follow-up ${formatDate(lead.last_followup_at)}` : ''}
-        </p>
-        {log.length > 0 && (
-          <div><h3 className="mb-1.5 text-sm font-semibold">History</h3>
-            <ul className="space-y-1 text-xs text-muted-foreground">{log.map((a) => <li key={a.id}><span className="text-foreground">{describe(a)}</span> · {formatDate(a.created_at, true)}</li>)}</ul>
-          </div>
-        )}
+        <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          {([['Enquiry', lead.created_at], ['Assigned', lead.assigned_at], ['Last follow-up', lead.last_followup_at], ['Admission', lead.admission_at]] as const).filter(([, at]) => at).map(([k, at]) => (
+            <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="text-foreground">{formatDate(at)}</dd></div>
+          ))}
+        </dl>
+        <LeadTimeline lead={lead} version={contacts} />
         {isAdmin && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             {lead.deleted_at ? (
@@ -163,6 +170,8 @@ export function LeadDialog({ lead, onClose, onSaved, sources, reasons, staff, is
             </>}
           </div>
         )}
+        </div>
+        <div className="shrink-0 border-t border-border p-3"><Button size="lg" className="w-full" disabled={busy || !changed.length} onClick={save}>{busy ? 'Saving…' : 'Save details'}</Button></div>
       </DialogContent>
     </Dialog>
   );

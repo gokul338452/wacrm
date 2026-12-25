@@ -20,6 +20,7 @@
     "title": "WhatsApp용 CRM 템플릿",
     "primaryNav": "기본 메뉴",
     "leads": "리드",
+    "activity": "활동",
     "followUps": "후속 연락",
     "dashboard": "대시보드",
     "inbox": "인박스",
@@ -47,6 +48,8 @@
   },
   "Header": {
     "leads": "리드",
+    "activity": "활동",
+    "flows": "플로우",
     "followUps": "후속 연락",
     "dashboard": "대시보드",
     "inbox": "인박스",

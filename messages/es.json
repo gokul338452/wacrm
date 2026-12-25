@@ -20,6 +20,7 @@
     "title": "Plantilla de CRM para WhatsApp",
     "primaryNav": "Principal",
     "leads": "Prospectos",
+    "activity": "Actividad",
     "followUps": "Seguimientos",
     "dashboard": "Panel",
     "inbox": "Bandeja de entrada",
@@ -47,6 +48,8 @@
   },
   "Header": {
     "leads": "Prospectos",
+    "activity": "Actividad",
+    "flows": "Flujos",
     "followUps": "Seguimientos",
     "dashboard": "Panel",
     "inbox": "Bandeja de entrada",

@@ -20,6 +20,7 @@
     "title": "CRM Template for WhatsApp",
     "primaryNav": "Primary",
     "leads": "Leads",
+    "activity": "Activity",
     "followUps": "Follow-ups",
     "dashboard": "Dashboard",
     "inbox": "Inbox",
@@ -47,6 +48,8 @@
   },
   "Header": {
     "leads": "Leads",
+    "activity": "Activity",
+    "flows": "Flows",
     "followUps": "Follow-ups",
     "dashboard": "Dashboard",
     "inbox": "Inbox",

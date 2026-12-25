@@ -1,497 +1,143 @@
-"use client";
+'use client';
 
-import { useState, useEffect, useRef, useCallback } from "react";
-import { createClient } from "@/lib/supabase/client";
-import type { Pipeline, PipelineStage, Deal } from "@/types";
-import { PipelineBoard } from "@/components/pipelines/pipeline-board";
-import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
-import { DealForm } from "@/components/pipelines/deal-form";
-import { PipelineAnalytics } from "@/components/pipelines/pipeline-analytics";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { GitBranch, Plus, ChevronDown, Settings } from "lucide-react";
-import { toast } from "sonner";
-import { useCan } from "@/hooks/use-can";
-import { useAuth } from "@/hooks/use-auth";
-import { GatedButton } from "@/components/ui/gated-button";
-import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from 'react';
+import { DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { toast } from 'sonner';
+import { Pick } from '@/components/leads/fields';
+import { LeadDialog } from '@/components/leads/lead-dialog';
+import { DealsBoard } from '@/components/pipelines/deals-board';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useAuth } from '@/hooks/use-auth';
+import { useLeads } from '@/hooks/use-leads';
+import { createClient } from '@/lib/supabase/client';
+import { STAGES, STATUSES, boardColumns, moveTo, stageOf, statusOf, type BoardColumn, type Lead } from '@/lib/leads/leads';
+import { cn } from '@/lib/utils';
 
-// Pipeline creation is admin-class (settings-tier write under
-// the new RLS); deal creation is operational and only requires
-// agent+. The two CTAs gate on different `useCan` capabilities,
-// not on different copy.
+const PAGE = 30;
+type Move = (lead: Lead, column: string) => void;
+const columnOf = (l: Lead) => (l.status === 'not_interested' ? 'not_interested' : stageOf(l) ?? 'none');
 
-// Spec-defined seed — name and color per the product spec. Names are
-// message keys under `Pipelines.page.defaultStages` so the seeded
-// stages come out in the UI language.
-const SPEC_DEFAULT_STAGES = [
-  { nameKey: "newLead", color: "#3b82f6", position: 0 }, // blue
-  { nameKey: "qualified", color: "#eab308", position: 1 }, // yellow
-  { nameKey: "proposalSent", color: "#f97316", position: 2 }, // orange
-  { nameKey: "negotiation", color: "#8b5cf6", position: 3 }, // purple
-  { nameKey: "won", color: "#22c55e", position: 4 }, // green
-] as const;
-
-export default function PipelinesPage() {
-  const t = useTranslations("Pipelines.page");
-  const tGate = useTranslations("GatedButton");
-  const supabase = createClient();
-  const canEditSettings = useCan("edit-settings");
-  const canCreateDeals = useCan("send-messages");
-  const { accountId } = useAuth();
-
-  const [pipelines, setPipelines] = useState<Pipeline[]>([]);
-  const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
-  const [stages, setStages] = useState<PipelineStage[]>([]);
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Dialog / sheet state
-  const [newPipelineOpen, setNewPipelineOpen] = useState(false);
-  const [newPipelineName, setNewPipelineName] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-
-  // Deal form state is lifted here so both the top-bar "Add Deal" and
-  // the per-column "+" trigger the same Sheet.
-  const [dealFormOpen, setDealFormOpen] = useState(false);
-  const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
-  const [defaultStageId, setDefaultStageId] = useState<string>("");
-
-  // Guard against double-seeding (React StrictMode double-effect in dev).
-  const seedAttempted = useRef(false);
-
-  const loadPipelines = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("pipelines")
-      .select("*")
-      .order("created_at");
-    if (error) {
-      console.error("Failed to load pipelines:", error.message);
-      return [];
-    }
-    return data ?? [];
-  }, [supabase]);
-
-  const loadStages = useCallback(
-    async (pipelineId: string) => {
-      const { data } = await supabase
-        .from("pipeline_stages")
-        .select("*")
-        .eq("pipeline_id", pipelineId)
-        .order("position");
-      return data ?? [];
-    },
-    [supabase],
+function Card({ lead, owner, onOpen, onMove }: { lead: Lead; owner?: string; onOpen?: () => void; onMove?: Move }) {
+  const s = statusOf(lead.status);
+  return (
+    <div className="rounded-xl border border-border bg-card p-3 shadow-xs">
+      <button type="button" onClick={onOpen} className="block w-full min-w-0 text-left">
+        <span className="block truncate text-sm font-semibold text-foreground">{lead.name || 'No name'}</span>
+        <span className="block truncate text-xs text-muted-foreground">{lead.phone}</span>
+        <span className="block truncate text-xs text-muted-foreground">{lead.course || 'Course not set'}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-foreground"><i className={cn('size-1.5 rounded-full', s.dot)} />{s.label}</span>
+          {owner && <span className="text-muted-foreground">{owner}</span>}
+        </span>
+        {lead.status === 'admission_done' && <span className="mt-1 block text-[11px] text-foreground">Admission by {lead.admission_by_name ?? 'not recorded'}</span>}
+      </button>
+      {onMove && (
+        <Pick aria-label={`Move ${lead.name || lead.phone} to stage`} className="mt-2 h-8 sm:text-xs" value={columnOf(lead)} onChange={(e) => onMove(lead, e.target.value)}>
+          <option value="none" disabled={!moveTo('none', lead)}>No stage yet</option>
+          {Object.entries(STAGES).map(([id, st]) => <option key={id} value={id}>{st.label}</option>)}
+          <option value="not_interested">Not Interested</option>
+        </Pick>
+      )}
+    </div>
   );
-
-  const loadDeals = useCallback(
-    async (pipelineId: string) => {
-      const { data } = await supabase
-        .from("deals")
-        .select("*, contact:contacts(*), assignee:profiles!deals_assigned_to_fkey(*)")
-        .eq("pipeline_id", pipelineId)
-        .order("created_at", { ascending: false });
-      return (data ?? []) as Deal[];
-    },
-    [supabase],
-  );
-
-  const seedDefaultPipeline = useCallback(async (): Promise<Pipeline | null> => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) return null;
-    // pipelines.account_id is NOT NULL post-017 with no DB default.
-    if (!accountId) return null;
-
-    const { data: pipeline, error } = await supabase
-      .from("pipelines")
-      .insert({ user_id: user.id, account_id: accountId, name: t("defaultPipelineName") })
-      .select()
-      .single();
-
-    if (error || !pipeline) {
-      console.error("Failed to seed pipeline:", error?.message);
-      return null;
-    }
-
-    const stagesPayload = SPEC_DEFAULT_STAGES.map((s) => ({
-      pipeline_id: pipeline.id,
-      name: t(`defaultStages.${s.nameKey}`),
-      color: s.color,
-      position: s.position,
-    }));
-    await supabase.from("pipeline_stages").insert(stagesPayload);
-
-    return pipeline as Pipeline;
-  }, [supabase, accountId, t]);
-
-  // Initial load + seed-if-empty
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      let list = await loadPipelines();
-
-      if (list.length === 0 && accountId && !seedAttempted.current) {
-        seedAttempted.current = true;
-        const seeded = await seedDefaultPipeline();
-        if (seeded) list = await loadPipelines();
-      }
-
-      if (cancelled) return;
-      setPipelines(list);
-      if (list.length > 0) {
-        setSelectedPipelineId((prev) =>
-          prev && list.some((p) => p.id === prev) ? prev : list[0].id,
-        );
-      } else {
-        setSelectedPipelineId("");
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [loadPipelines, seedDefaultPipeline, accountId]);
-
-  // Load stages + deals whenever selected pipeline changes.
-  // Clearing on no-selection is a legitimate sync with URL/prop
-  // state; the load completion uses async setters inside promise
-  // callbacks (not synchronous in the effect body).
-  useEffect(() => {
-    if (!selectedPipelineId) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setStages([]);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDeals([]);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const [s, d] = await Promise.all([
-        loadStages(selectedPipelineId),
-        loadDeals(selectedPipelineId),
-      ]);
-      if (cancelled) return;
-      setStages(s);
-      setDeals(d);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedPipelineId, loadStages, loadDeals]);
-
-  const refreshPipelines = useCallback(async () => {
-    const list = await loadPipelines();
-    setPipelines(list);
-    if (list.length === 0) setSelectedPipelineId("");
-    else if (!list.some((p) => p.id === selectedPipelineId))
-      setSelectedPipelineId(list[0].id);
-  }, [loadPipelines, selectedPipelineId]);
-
-  const refreshStages = useCallback(async () => {
-    if (!selectedPipelineId) return;
-    setStages(await loadStages(selectedPipelineId));
-  }, [loadStages, selectedPipelineId]);
-
-  const refreshDeals = useCallback(async () => {
-    if (!selectedPipelineId) return;
-    setDeals(await loadDeals(selectedPipelineId));
-  }, [loadDeals, selectedPipelineId]);
-
-  const handleDealMoved = useCallback(
-    async (dealId: string, newStageId: string) => {
-      // Optimistic update — board already animated; just persist.
-      setDeals((prev) =>
-        prev.map((d) => (d.id === dealId ? { ...d, stage_id: newStageId } : d)),
-      );
-      const { error } = await supabase
-        .from("deals")
-        .update({ stage_id: newStageId })
-        .eq("id", dealId);
-      if (error) {
-        toast.error(t("toastFailedMoveDeal"));
-        refreshDeals();
-      }
-    },
-    [supabase, refreshDeals, t],
-  );
-
-  const handleAddDeal = useCallback(
-    (stageId?: string) => {
-      setEditingDeal(null);
-      setDefaultStageId(stageId ?? stages[0]?.id ?? "");
-      setDealFormOpen(true);
-    },
-    [stages],
-  );
-
-  const handleEditDeal = useCallback((deal: Deal) => {
-    setEditingDeal(deal);
-    setDefaultStageId(deal.stage_id);
-    setDealFormOpen(true);
-  }, []);
-
-  async function handleCreatePipeline() {
-    const name = newPipelineName.trim();
-    if (!name) return;
-    setCreating(true);
-
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) {
-      setCreating(false);
-      return;
-    }
-    // pipelines.account_id is NOT NULL post-017 with no DB default.
-    if (!accountId) {
-      toast.error(t("toastNotLinkedToAccount"));
-      setCreating(false);
-      return;
-    }
-
-    const { data: pipeline, error } = await supabase
-      .from("pipelines")
-      .insert({ user_id: user.id, account_id: accountId, name })
-      .select()
-      .single();
-
-    if (error || !pipeline) {
-      toast.error(t("toastFailedCreatePipeline"));
-      setCreating(false);
-      return;
-    }
-
-    const stagesPayload = SPEC_DEFAULT_STAGES.map((s) => ({
-      pipeline_id: pipeline.id,
-      name: t(`defaultStages.${s.nameKey}`),
-      color: s.color,
-      position: s.position,
-    }));
-    await supabase.from("pipeline_stages").insert(stagesPayload);
-
-    setNewPipelineName("");
-    setNewPipelineOpen(false);
-    setSelectedPipelineId(pipeline.id);
-    await refreshPipelines();
-    setCreating(false);
-    toast.success(t("toastPipelineCreated"));
-  }
-
-  const selectedPipeline = pipelines.find((p) => p.id === selectedPipelineId);
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="h-8 w-48 animate-pulse rounded bg-muted" />
-          <div className="h-9 w-28 animate-pulse rounded-lg bg-muted" />
-        </div>
-        <div className="flex gap-3">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-96 w-72 animate-pulse rounded-xl bg-muted/50" />
-          ))}
-        </div>
+}
+function Draggable({ id, children }: { id: string; children: React.ReactNode }) {
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id });
+  return <div ref={setNodeRef} {...listeners} className={cn(isDragging && 'opacity-40')}>{children}</div>;
+}
+function Column({ column, limit, onMore, children }: { column: BoardColumn; limit: number; onMore: () => void; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  return (
+    <section ref={setNodeRef} aria-label={column.label} className={cn('flex h-full w-72 shrink-0 flex-col rounded-xl border border-border bg-muted/40', isOver && 'border-primary bg-primary/5')}>
+      <h2 className="flex shrink-0 items-center px-3 py-2.5 text-sm font-semibold">{column.label}<span className="ml-auto text-xs text-muted-foreground tabular-nums">{column.leads.length}</span></h2>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain px-2 pb-2">
+        {children}
+        {column.leads.length > limit && <Button variant="ghost" className="w-full" onClick={onMore}>Show more ({column.leads.length - limit})</Button>}
       </div>
-    );
-  }
+    </section>
+  );
+}
+
+function LeadBoard() {
+  const { leads, failed, reload, sources, reasons, staff, isAdmin } = useLeads();
+  const [status, setStatus] = useState('');
+  const [q, setQ] = useState('');
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [moved, setMoved] = useState<Record<string, Partial<Lead>>>({});
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }));
+  const live = useMemo(() => (leads ?? []).filter((l) => !l.deleted_at).map((l) => ({ ...l, ...moved[l.id] })), [leads, moved]);
+  const t = q.trim().toLowerCase();
+  const columns = boardColumns(live.filter((l) => (!status || l.status === status) && (!t || [l.name, l.phone, l.course, l.university].some((x) => x?.toLowerCase().includes(t)))));
+  const owner = (l: Lead) => (isAdmin ? staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned' : undefined);
+
+  const move: Move = async (lead, column) => {
+    if (columnOf(lead) === column) return;
+    const patch = moveTo(column, lead);
+    if (!patch) return void toast.error('Choose a stage for this lead.');
+    setMoved((m) => ({ ...m, [lead.id]: patch }));
+    const { data, error } = await createClient().from('leads').update(patch).eq('id', lead.id).select('id');
+    if (error || !data?.length) toast.error(error?.hint === 'FOLLOWUP_LIMIT' ? error.message : 'Could not move the lead. Please try again.');
+    else toast.success(`${lead.name || lead.phone} moved to ${column === 'none' ? 'No stage yet' : column === 'not_interested' ? 'Not Interested' : STAGES[column].label}`);
+    await reload();
+    setMoved((m) => { const n = { ...m }; delete n[lead.id]; return n; });
+  };
+  const drop = (e: DragEndEvent) => {
+    setDragId(null);
+    const lead = live.find((l) => l.id === e.active.id);
+    if (lead && e.over) void move(lead, String(e.over.id));
+  };
+  const open = leads?.find((l) => l.id === openId);
+  const dragged = live.find((l) => l.id === dragId);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          {/* Pipeline selector dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors data-[popup-open]:bg-muted"
-            >
-              <GitBranch className="h-4 w-4 text-primary" />
-              <span className="font-semibold">
-                {selectedPipeline?.name ?? t("selectPipeline")}
-              </span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-64 border-border bg-popover text-popover-foreground"
-            >
-              {pipelines.length === 0 && (
-                <DropdownMenuItem disabled className="text-muted-foreground">
-                  {t("noPipelinesYet")}
-                </DropdownMenuItem>
-              )}
-              {pipelines.map((p) => (
-                <DropdownMenuItem
-                  key={p.id}
-                  onClick={() => setSelectedPipelineId(p.id)}
-                  className={
-                    p.id === selectedPipelineId
-                      ? "text-primary"
-                      : "text-popover-foreground"
-                  }
-                >
-                  <GitBranch className="mr-2 h-3.5 w-3.5" />
-                  {p.name}
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator className="bg-border" />
-              {selectedPipeline && (
-                <DropdownMenuItem
-                  onClick={() => setSettingsOpen(true)}
-                  className="text-popover-foreground"
-                >
-                  <Settings className="mr-2 h-3.5 w-3.5" />
-                  {t("managePipelines")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <GatedButton
-            variant="outline"
-            canAct={canEditSettings}
-            gateReason={tGate("reasons.createPipelines")}
-            onClick={() => setNewPipelineOpen(true)}
-            className="border-border bg-card text-foreground hover:bg-muted"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t("addPipeline")}
-          </GatedButton>
-          <GatedButton
-            canAct={canCreateDeals}
-            gateReason={tGate("reasons.createDeals")}
-            disabled={!selectedPipelineId || stages.length === 0}
-            onClick={() => handleAddDeal()}
-            className="bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t("addDeal")}
-          </GatedButton>
-        </div>
+    <>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <Input className="h-9 min-w-40 flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, course or university" aria-label="Search pipeline" />
+        <Pick aria-label="Status" className="w-44" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All statuses</option>{STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </Pick>
       </div>
-
-      {/* Board */}
-      {pipelines.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20">
-          <GitBranch className="h-12 w-12 text-muted-foreground" />
-          <h3 className="mt-4 text-lg font-medium text-foreground">
-            {t("noPipelinesYet")}
-          </h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t("createToStartTracking")}
-          </p>
-          <GatedButton
-            canAct={canEditSettings}
-            gateReason={tGate("reasons.createPipelines")}
-            onClick={() => setNewPipelineOpen(true)}
-            className="mt-4 bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t("createPipeline")}
-          </GatedButton>
-        </div>
-      ) : (
-        <>
-          <PipelineAnalytics stages={stages} deals={deals} />
-          <PipelineBoard
-            stages={stages}
-            deals={deals}
-            onDealMoved={handleDealMoved}
-            onAddDeal={handleAddDeal}
-            onEditDeal={handleEditDeal}
-          />
-        </>
-      )}
-
-      {/* New Pipeline Dialog */}
-      <Dialog open={newPipelineOpen} onOpenChange={setNewPipelineOpen}>
-        <DialogContent className="sm:max-w-sm bg-popover border-border">
-          <DialogHeader>
-            <DialogTitle className="text-popover-foreground">{t("newPipeline")}</DialogTitle>
-          </DialogHeader>
-          <div className="py-2">
-            <Label className="text-muted-foreground">{t("pipelineName")}</Label>
-            <Input
-              value={newPipelineName}
-              onChange={(e) => setNewPipelineName(e.target.value)}
-              placeholder={t("pipelineNamePlaceholder")}
-              className="mt-2 bg-muted border-border text-foreground"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleCreatePipeline();
-              }}
-            />
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("defaultStagesDesc")}
-            </p>
+      {failed && !leads && <p className="text-sm text-destructive">Could not load leads. <button className="underline" onClick={() => void reload()}>Try again</button></p>}
+      {!leads && !failed && <p className="text-sm text-muted-foreground">Loading leads</p>}
+      {leads && (
+        <DndContext id="lead-pipeline" sensors={sensors} onDragStart={(e) => setDragId(String(e.active.id))} onDragCancel={() => setDragId(null)} onDragEnd={drop}>
+          <div className="flex min-h-72 flex-1 gap-3 overflow-x-auto overscroll-x-contain pb-1">
+            {columns.map((c) => {
+              const limit = limits[c.id] ?? PAGE;
+              return (
+                <Column key={c.id} column={c} limit={limit} onMore={() => setLimits((m) => ({ ...m, [c.id]: limit + PAGE }))}>
+                  {c.leads.slice(0, limit).map((l) => <Draggable key={l.id} id={l.id}><Card lead={l} owner={owner(l)} onOpen={() => setOpenId(l.id)} onMove={move} /></Draggable>)}
+                </Column>
+              );
+            })}
           </div>
-          <DialogFooter className="bg-popover/50 border-border">
-            <Button
-              variant="outline"
-              onClick={() => setNewPipelineOpen(false)}
-              className="border-border text-muted-foreground hover:bg-muted"
-            >
-              {t("cancel")}
-            </Button>
-            <Button
-              onClick={handleCreatePipeline}
-              disabled={creating || !newPipelineName.trim()}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {creating ? t("creating") : t("createPipelineBtn")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Pipeline Settings */}
-      {selectedPipeline && (
-        <PipelineSettings
-          open={settingsOpen}
-          onOpenChange={setSettingsOpen}
-          pipeline={selectedPipeline}
-          stages={stages}
-          onPipelinesChanged={refreshPipelines}
-          onStagesChanged={refreshStages}
-          onCreateNewPipeline={() => {
-            setSettingsOpen(false);
-            setNewPipelineOpen(true);
-          }}
-        />
+          <DragOverlay>{dragged && <Card lead={dragged} owner={owner(dragged)} />}</DragOverlay>
+        </DndContext>
       )}
+      {open && <LeadDialog key={open.id} lead={open} leads={leads!} onClose={() => setOpenId(null)} onSaved={reload} sources={sources} reasons={reasons} staff={staff} isAdmin={isAdmin} />}
+    </>
+  );
+}
 
-      {/* Deal Form (Sheet) */}
-      <DealForm
-        open={dealFormOpen}
-        onOpenChange={setDealFormOpen}
-        deal={editingDeal}
-        pipelineId={selectedPipelineId}
-        stages={stages}
-        defaultStageId={defaultStageId}
-        onSaved={refreshDeals}
-      />
+export default function PipelinesPage() {
+  const { canManageMembers: isAdmin } = useAuth();
+  const [deals, setDeals] = useState(0);
+  const [view, setView] = useState<'leads' | 'deals'>('leads');
+  // The money pipeline stays out of the way until it holds a deal.
+  useEffect(() => {
+    if (!isAdmin) return;
+    void createClient().from('deals').select('id', { count: 'exact', head: true }).then((r) => setDeals(r.count ?? 0));
+  }, [isAdmin]);
+  return (
+    <div className={cn('flex flex-col gap-3', view === 'leads' && 'h-full')}>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-2xl font-bold tracking-tight">Student pipeline</h1>
+        {isAdmin && deals > 0 && <Button variant="outline" size="lg" onClick={() => setView(view === 'leads' ? 'deals' : 'leads')}>{view === 'leads' ? `Deals (${deals})` : 'Student pipeline'}</Button>}
+      </div>
+      {view === 'leads' ? <LeadBoard /> : <DealsBoard />}
     </div>
   );
 }

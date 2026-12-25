@@ -10,11 +10,11 @@ import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import {
   Bell,
-  Bot,
   CalendarClock,
   ContactRound,
   Crown,
   GitBranch,
+  History,
   LayoutDashboard,
   LogOut,
   MessageSquare,
@@ -23,7 +23,6 @@ import {
   Shield,
   User,
   UserCog,
-  Users,
   UsersRound,
   Workflow,
   X,
@@ -97,14 +96,13 @@ const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
   { href: "/follow-ups", labelKey: "followUps", icon: CalendarClock },
   { href: "/leads", labelKey: "leads", icon: ContactRound },
+  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
+  { href: "/activity", labelKey: "activity", icon: History },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
-  { href: "/contacts", labelKey: "contacts", icon: Users },
-  { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio },
   { href: "/automations", labelKey: "automations", icon: Zap },
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
-  { href: "/agents", labelKey: "aiAgents", icon: Bot },
 ];
 
 const bottomNavItems = [
