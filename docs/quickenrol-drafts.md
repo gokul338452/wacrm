@@ -50,8 +50,16 @@ No message in this flow mentions a portal. The PDFs are public files in
 - Use the Welcome / Enquiry flow **or** the Welcome Message automation, never
   both, or messages 1 and 2 go out twice.
 
-**AI agent:** same rules. Hands over to a person on payment, documents or anger.
-Never collects Aadhaar, bank details or OTPs. Never promises a job.
+**AI agent:** a friendly, senior counsellor voice, for 7 universities only. Hands
+over to a person on payment, documents or anger. Never collects Aadhaar, bank
+details or OTPs. Never promises a job. The owner and admins open it from **AI
+Agents** in the sidebar. The prompt in code is a draft: it reaches the AI only if
+an admin pastes it into the setup page.
+
+**Course brochures:** `src/lib/drafts/brochure-catalog.ts` finds the PDF for an
+exact university and course. It is lookup only and sends nothing. No match, or an
+entry marked `needsVerification`, returns null and a person takes over. Students
+get the PDF file, never a Drive or download link.
 
 ## Roles
 

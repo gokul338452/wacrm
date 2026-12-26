@@ -3,9 +3,11 @@ import { validateStepsForActivation } from "@/lib/automations/validate";
 import { AUTOMATION_TEMPLATES } from "@/lib/automations/templates";
 import { listFlowTemplates } from "@/lib/flows/templates";
 import { validateFlowForActivation } from "@/lib/flows/validate";
+import { BROCHURE_CATALOG } from "./brochure-catalog";
 import {
   AFTER_NAME_TEXT,
   AI_AGENT_DRAFT,
+  ASK_NAME_TEXT,
   COURSE_ENQUIRY_FLOW_DRAFT,
   MESSAGE_DRAFTS,
   WELCOME_TEXT,
@@ -122,8 +124,30 @@ describe("QuickEnrol drafts", () => {
   });
 
   it("keep the AI guardrails", () => {
-    for (const word of ["Aadhaar", "bank", "OTP", "job", "payment", "documents", "angry"]) {
+    for (const word of ["Aadhaar", "bank", "OTP", "job", "payment", "documents", "anger"]) {
       expect(AI_AGENT_DRAFT.system_prompt).toContain(word);
     }
+  });
+
+  it("give the AI the approved counsellor rules", () => {
+    const prompt = AI_AGENT_DRAFT.system_prompt.replace(/\s+/g, " ");
+    for (const rule of [
+      'First message only: "Welcome to QuickEnrol Education!"',
+      `"${ASK_NAME_TEXT}"`,
+      "use the name once only",
+      "never repeat the name in every message",
+      "Never use Hi / Namaskaram / sir / madam / താങ്കൾ / dear",
+      "Never mention official portal / website source to the student.",
+      "send the actual brochure PDF file as a WhatsApp document attachment",
+      "NEVER send a Google Drive link or any download link to the student.",
+    ]) {
+      expect(prompt).toContain(rule);
+    }
+    expect(prompt).not.toMatch(/https?:|drive\.google/i);
+  });
+
+  it("limit the AI to the 7 universities in the brochure catalog", () => {
+    const list = AI_AGENT_DRAFT.system_prompt.replace(/\s+/g, " ").match(/online courses only\): (.*?)\. /)![1];
+    expect(list.split(", ")).toEqual(Object.keys(BROCHURE_CATALOG));
   });
 });

@@ -112,11 +112,10 @@ const nextConfig: NextConfig = {
       : []),
   ],
 
-  /** Contacts and AI Agents are not part of this CRM's menu. Their data stays. */
+  /** Contacts is not part of this CRM's menu. Its data stays. */
   async redirects() {
     return [
       { source: "/contacts/:path*", destination: "/leads", permanent: false },
-      { source: "/agents/:path*", destination: "/dashboard", permanent: false },
     ];
   },
 
