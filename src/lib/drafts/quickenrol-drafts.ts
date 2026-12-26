@@ -49,6 +49,19 @@ export const UNIVERSITY_UPDATE_TEXT =
   "Our counsellor can share the latest update about {course} at {university}. Would you like to know more?";
 
 /**
+ * Broadcast audience drafts on the Broadcasts page. Converted students get their
+ * own university's name. The offer wording only says a counsellor will check.
+ */
+export const CONVERTED_AUDIENCE_TEXT =
+  "{university} online course-ന്റെ പുതിയ updates ഇനി ഇവിടെ share ചെയ്യാം. Classes, study material, exam ഇതിൽ എന്തെങ്കിലും help വേണോ?";
+
+export const PENDING_AUDIENCE_TEXT =
+  "Online UG/PG admission നോക്കുന്നുണ്ടായിരുന്നല്ലോ. ഇപ്പോൾ offers ഉണ്ടോ എന്ന് counsellor check ചെയ്ത് പറയാം. ഏത് course ആണ് താൽപര്യം?";
+
+export const NON_RESPONDING_AUDIENCE_TEXT =
+  "Course details പറയാൻ call ചെയ്തിരുന്നു, connect ആയില്ല. Free ആകുന്ന time പറഞ്ഞാൽ അപ്പോൾ വിളിക്കാം. Details ഇവിടെ message ആയി മതിയെങ്കിൽ അതും പറയാം.";
+
+/**
  * The welcome chat as a flow, which waits for the typed name, then sends the
  * two PDFs in public/assets. Cloned as
  * `flows.status = "draft"`; it runs only after an admin activates it.

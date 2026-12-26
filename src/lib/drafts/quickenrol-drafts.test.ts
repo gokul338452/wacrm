@@ -8,8 +8,11 @@ import {
   AFTER_NAME_TEXT,
   AI_AGENT_DRAFT,
   ASK_NAME_TEXT,
+  CONVERTED_AUDIENCE_TEXT,
   COURSE_ENQUIRY_FLOW_DRAFT,
   MESSAGE_DRAFTS,
+  NON_RESPONDING_AUDIENCE_TEXT,
+  PENDING_AUDIENCE_TEXT,
   WELCOME_TEXT,
   draftsFor,
 } from "./quickenrol-drafts";
@@ -29,7 +32,7 @@ const flowText = [...listFlowTemplates(), COURSE_ENQUIRY_FLOW_DRAFT].flatMap((x)
   x.nodes.filter((n) => n.node_type !== "handoff").flatMap((n) => strings(n.config)),
 );
 /** Every message a customer could read, from every template and draft. */
-const messages = [...automationText, ...flowText, ...MESSAGE_DRAFTS.map((d) => d.text)];
+const messages = [...automationText, ...flowText, ...MESSAGE_DRAFTS.map((d) => d.text), CONVERTED_AUDIENCE_TEXT, PENDING_AUDIENCE_TEXT, NON_RESPONDING_AUDIENCE_TEXT];
 
 describe("QuickEnrol drafts", () => {
   it("are all inactive", () => {

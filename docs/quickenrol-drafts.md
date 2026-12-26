@@ -23,6 +23,21 @@ name is used once, in message 3. A person handles payment and documents.
 | University update | Text draft | filled in per lead on Daily updates |
 | AI agent | AI prompt | `is_active: false`, `auto_reply_enabled: false` |
 
+## Broadcast audiences
+
+The Broadcasts page groups the leads into three audiences, each with a draft
+message. It only reads leads. Sending is OFF: no audience can be sent from there.
+The rules are in `src/lib/leads/audiences.ts`.
+
+- **Converted students:** Admission Done, split by university.
+- **Pending admission:** Interested and Follow Up.
+- **Non-responding:** Not Picked Up, without wrong numbers. This is what staff
+  recorded about calls. The CRM has no WhatsApp no-reply signal.
+- Trashed, disabled and Not Interested leads are in none. No lead is in two.
+- The University field decides the university. If it is blank or says only
+  "Manipal", the course and note are read. None, several, or Manipal without
+  Jaipur or Sikkim is **Unknown university**.
+
 ## Welcome / Enquiry flow
 
 1. The welcome.

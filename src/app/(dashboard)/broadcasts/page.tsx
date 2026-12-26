@@ -18,6 +18,7 @@ import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { getBroadcastStatus } from '@/lib/broadcast-status';
 import { useTranslations } from 'next-intl';
+import { BroadcastAudiences } from '@/components/broadcasts/broadcast-audiences';
 import { DraftList } from '@/components/drafts/draft-list';
 import { formatDate } from '@/lib/ist';
 
@@ -200,6 +201,8 @@ export default function BroadcastsPage() {
           {t('newBroadcast')}
         </GatedButton>
       </div>
+
+      <BroadcastAudiences />
 
       {broadcasts.length === 0 ? (
         <div className="flex h-64 flex-col items-center justify-center rounded-xl border border-border bg-card">
