@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatMessage } from './types'
 import {
   FEE_PAGES,
-  buildFeeContext,
+  buildFeeReply,
   clearFeeCache,
   detectFeeRequest,
   extractFeeLines,
@@ -127,6 +127,7 @@ describe('hasFeeIntent', () => {
     expect(hasFeeIntent([user('fees?')])).toBe(true)
     expect(hasFeeIntent([user('ഫീസ് എത്ര?')])).toBe(true)
     expect(hasFeeIntent([user('fee?'), bot('ഏത് university?'), user('LPU')])).toBe(true)
+    expect(hasFeeIntent([user('LPU BCA fee?'), bot('₹20,400'), user('total?')])).toBe(true)
   })
 
   it('ignores other messages', () => {
@@ -240,10 +241,10 @@ describe('fetchUniversityFee', () => {
   })
 })
 
-describe('buildFeeContext', () => {
+describe('buildFeeReply', () => {
   it('gives the figures without any link', async () => {
     fetchMock.mockResolvedValue(page(LPU_BCA))
-    const text = await buildFeeContext([user('LPU BCA fee?')])
+    const text = (await buildFeeReply([user('LPU BCA fee?')]))!.context
     expect(text).toContain('Semester fee: ₹20,400')
     expect(text).not.toMatch(/https?:|lpuonline/)
   })
@@ -251,12 +252,14 @@ describe('buildFeeContext', () => {
   it('forbids figures when there is no fetched fee', async () => {
     fetchMock.mockRejectedValue(new Error('down'))
     for (const text of ['LPU BCA fee?', 'LPU B.Com fee?', 'fee?']) {
-      expect(await buildFeeContext([user(text)])).toContain('NO fetched fee')
+      const reply = (await buildFeeReply([user(text)]))!
+      expect(reply.fee).toBeNull()
+      expect(reply.context).toContain('NO fetched fee')
     }
   })
 
   it('stays out of the way when no fee is asked', async () => {
-    expect(await buildFeeContext([user('LPU BCA duration?')])).toBeNull()
+    expect(await buildFeeReply([user('LPU BCA duration?')])).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

@@ -7,7 +7,8 @@ import { buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
-import { buildFeeContext } from './university-fees'
+import { buildFeeReply } from './university-fees'
+import { guardFeeReply } from './fee-guard'
 import { buildBrochureReply, removeLinks } from './brochure-delivery'
 import {
   engineSendText,
@@ -125,9 +126,9 @@ export async function dispatchInboundToAiReply(
     }
 
     // Ground the reply in the account's knowledge base (best-effort).
-    const [knowledge, feeContext] = await Promise.all([
+    const [knowledge, fee] = await Promise.all([
       retrieveKnowledge(db, accountId, config, latestUserMessage(messages)),
-      buildFeeContext(messages),
+      buildFeeReply(messages),
     ])
 
     const brochure = buildBrochureReply(messages)
@@ -136,7 +137,7 @@ export async function dispatchInboundToAiReply(
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
-      turnContext: [feeContext, brochure?.context],
+      turnContext: [fee?.context, brochure?.context],
     })
 
     const { text: rawText, handoff, usage } = await generateReply({
@@ -145,7 +146,12 @@ export async function dispatchInboundToAiReply(
       messages,
     })
 
-    const text = brochure ? removeLinks(rawText) : rawText
+    // Deterministic: a figure we did not fetch never reaches the student.
+    const { text, blocked: feeBlocked } = await guardFeeReply({
+      text: brochure ? removeLinks(rawText) : rawText,
+      fee,
+      messages,
+    })
 
     // We (a) pause the bot here (sticky until re-enabled), (b) route the
     // conversation to the configured handoff agent — null leaves it in the
@@ -171,12 +177,16 @@ export async function dispatchInboundToAiReply(
           .is('assigned_agent_id', null)
       }
     }
-    // Internal note only: tells the person which PDF to attach.
-    const note = !brochure
+    // Internal note only: what the person taking over has to do.
+    const feeNote = feeBlocked
+      ? ' An unverified fee was held back: confirm the official fee before replying.'
+      : ''
+    const brochureNote = !brochure
       ? ''
       : brochure.result.status === 'matched'
         ? ` Attach the PDF: ${brochure.result.match.filename}`
         : ' Brochure asked: no verified match, check before sharing.'
+    const note = feeNote + brochureNote
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -238,8 +248,8 @@ export async function dispatchInboundToAiReply(
     })
 
     // The bot cannot attach the PDF yet, so a person always completes a
-    // brochure request.
-    if (brochure) await handOff(note)
+    // brochure request, and a held-back fee.
+    if (brochure || feeBlocked) await handOff(note)
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }

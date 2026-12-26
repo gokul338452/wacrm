@@ -6,7 +6,8 @@ import { retrieveKnowledge } from '@/lib/ai/knowledge'
 import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
-import { buildFeeContext } from '@/lib/ai/university-fees'
+import { buildFeeReply } from '@/lib/ai/university-fees'
+import { guardFeeReply } from '@/lib/ai/fee-guard'
 import { buildBrochureReply, removeLinks } from '@/lib/ai/brochure-delivery'
 import { AiError, type ChatMessage } from '@/lib/ai/types'
 import { getT } from '@/lib/i18n/translate'
@@ -77,22 +78,27 @@ export async function POST(request: Request) {
       )
     }
 
-    const [knowledge, feeContext] = await Promise.all([
+    const [knowledge, fee] = await Promise.all([
       retrieveKnowledge(supabase, accountId, config, latestUserMessage(messages)),
-      buildFeeContext(messages),
+      buildFeeReply(messages),
     ])
     const brochure = buildBrochureReply(messages)
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
-      turnContext: [feeContext, brochure?.context],
+      turnContext: [fee?.context, brochure?.context],
     })
 
     const { text, handoff } = await generateReply({ config, systemPrompt, messages })
+    const guarded = await guardFeeReply({
+      text: brochure ? removeLinks(text) : text,
+      fee,
+      messages,
+    })
     return NextResponse.json({
-      reply: brochure ? removeLinks(text) : text,
-      handoff: handoff || brochure?.result.status === 'handoff',
+      reply: guarded.text,
+      handoff: handoff || guarded.blocked || brochure?.result.status === 'handoff',
     })
   } catch (err) {
     if (err instanceof AiError) {

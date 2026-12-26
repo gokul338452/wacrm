@@ -4,7 +4,8 @@ import type { ChatMessage } from './types'
 // Live programme fees from the official university pages.
 //
 // When a student asks the fee of a university + online course, the reply
-// paths call `buildFeeContext` and pass the result to `buildSystemPrompt`.
+// paths call `buildFeeReply`, pass its text to `buildSystemPrompt`, and check
+// the generated reply with `guardFeeReply` (fee-guard.ts).
 // Only the mapped official pages are ever fetched, nothing about the
 // student is sent, and anything uncertain (unmapped course, two
 // universities in one message, blocked page, changed layout, conflicting
@@ -244,6 +245,9 @@ const FEE_WORDS =
 
 export const asksFee = (text: string): boolean => FEE_WORDS.test(text)
 
+/** "Total?", "exam ethra?": a follow-up when a fee was just discussed. */
+const FEE_FOLLOW_UP = /\b(?:total|full|sem|semester|exam|registration|ethra|installments?|discount)\b|എത്ര/i
+
 /** The assistant just asked the student's name, so the reply is a name. */
 const ASKED_NAME = /(?<!(?:course|university|college|program(?:me)?)\s)\bname\b[^?]*(?:പറയ|\?)|പേര്/i
 
@@ -316,17 +320,18 @@ export function detectFeeRequest(messages: ChatMessage[]): FeeRequest | null {
 }
 
 /**
- * True when the newest student turn asks a fee, or answers "which
- * university / course?" shortly after asking one.
+ * True when the newest student turn asks a fee, or follows up on one just
+ * asked: names a university / course, or says "total?".
  */
 export function hasFeeIntent(messages: ChatMessage[]): boolean {
   const user = messages.filter((m) => m.role === 'user').map((m) => m.content)
   const latest = user.at(-1)
   if (!latest) return false
   if (FEE_WORDS.test(latest)) return true
-  const answersChoice =
+  const followsUp =
+    FEE_FOLLOW_UP.test(latest) ||
     matches(UNIVERSITY_PATTERNS, latest).length > 0 || matches(COURSE_PATTERNS, latest).length > 0
-  return answersChoice && user.slice(-3, -1).some((text) => FEE_WORDS.test(text))
+  return followsUp && user.slice(-3, -1).some((text) => FEE_WORDS.test(text))
 }
 
 function findProgramme({ university, course, subject }: FeeRequest): Programme | null {
@@ -672,18 +677,26 @@ export function formatFeeContext(fee: UniversityFee): string {
   )
 }
 
+export interface FeeReply {
+  /** Fee block for `buildSystemPrompt`. */
+  context: string
+  /** The official fee, or null when none could be verified. */
+  fee: UniversityFee | null
+}
+
 /**
- * Fee block for `buildSystemPrompt`, or null when the student is not asking
- * about fees. Never throws: a fee lookup must not cost the reply.
+ * Fee lookup for this turn, or null when the student is not asking about
+ * fees. Pass the result to `guardFeeReply` too: the prompt block alone does
+ * not stop a model from stating other figures. Never throws.
  */
-export async function buildFeeContext(messages: ChatMessage[]): Promise<string | null> {
+export async function buildFeeReply(messages: ChatMessage[]): Promise<FeeReply | null> {
   try {
     if (!hasFeeIntent(messages)) return null
     const request = detectFeeRequest(messages)
     const fee = request && (await fetchUniversityFee(request))
-    return fee ? formatFeeContext(fee) : NO_FEE_CONTEXT
+    return { context: fee ? formatFeeContext(fee) : NO_FEE_CONTEXT, fee }
   } catch (err) {
     console.error('[ai fees] lookup failed:', err)
-    return NO_FEE_CONTEXT
+    return { context: NO_FEE_CONTEXT, fee: null }
   }
 }
