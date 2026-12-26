@@ -140,9 +140,13 @@ describe("QuickEnrol drafts", () => {
       "Never mention official portal / website source to the student.",
       "send the actual brochure PDF file as a WhatsApp document attachment",
       "NEVER send a Google Drive link or any download link to the student.",
+      "Share exactly those figures",
+      "never quote a fee when no fetched fee context is given — then say check ചെയ്തിട്ട് reply തരാം",
+      "Dates/deadlines/offers: never invent; counsellor will confirm.",
     ]) {
       expect(prompt).toContain(rule);
     }
+    expect(prompt).not.toContain("counsellor will confirm the exact fee");
     expect(prompt).not.toMatch(/https?:|drive\.google/i);
   });
 

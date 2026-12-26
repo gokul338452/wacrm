@@ -55,8 +55,12 @@ export function buildSystemPrompt(args: {
   mode: 'draft' | 'auto_reply'
   /** Knowledge-base excerpts retrieved for the current question. */
   knowledge?: string[]
+  /** Blocks our own code built for this turn (live fee, brochure). Kept
+   *  apart from `knowledge`, whose text the model is told not to treat as
+   *  instructions. */
+  turnContext?: (string | null | undefined)[]
 }): string {
-  const { userPrompt, mode, knowledge } = args
+  const { userPrompt, mode, knowledge, turnContext } = args
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
@@ -90,6 +94,8 @@ export function buildSystemPrompt(args: {
           .join('\n\n---\n\n')}`,
     )
   }
+
+  for (const block of turnContext ?? []) if (block) parts.push(block)
 
   return parts.join('\n\n')
 }

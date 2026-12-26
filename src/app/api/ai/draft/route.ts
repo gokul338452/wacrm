@@ -7,6 +7,8 @@ import { retrieveKnowledge } from '@/lib/ai/knowledge'
 import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
+import { buildFeeContext } from '@/lib/ai/university-fees'
+import { buildBrochureReply, removeLinks } from '@/lib/ai/brochure-delivery'
 import { logAiUsage } from '@/lib/ai/usage'
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { AiError } from '@/lib/ai/types'
@@ -94,17 +96,18 @@ export async function POST(request: Request) {
 
     // Ground the draft in the account's knowledge base (best-effort —
     // returns [] when there's no KB or retrieval fails).
-    const knowledge = await retrieveKnowledge(
-      supabase,
-      accountId,
-      config,
-      latestUserMessage(messages),
-    )
+    const [knowledge, feeContext] = await Promise.all([
+      retrieveKnowledge(supabase, accountId, config, latestUserMessage(messages)),
+      buildFeeContext(messages),
+    ])
+
+    const brochure = buildBrochureReply(messages)
 
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'draft',
       knowledge,
+      turnContext: [feeContext, brochure?.context],
     })
 
     const { text, usage } = await generateReply({ config, systemPrompt, messages })
@@ -129,7 +132,7 @@ export async function POST(request: Request) {
       console.error('[ai/draft] usage log skipped:', logErr)
     }
 
-    return NextResponse.json({ draft: text })
+    return NextResponse.json({ draft: brochure ? removeLinks(text) : text })
   } catch (err) {
     if (err instanceof AiError) {
       return NextResponse.json(

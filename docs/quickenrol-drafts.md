@@ -56,10 +56,23 @@ details or OTPs. Never promises a job. The owner and admins open it from **AI
 Agents** in the sidebar. The prompt in code is a draft: it reaches the AI only if
 an admin pastes it into the setup page.
 
+**Live fees:** `src/lib/ai/university-fees.ts` reads the current fee from the
+official programme page when a student asks the fee of one chosen university and
+course. It feeds the playground, the inbox draft and the auto-reply, and it sends
+nothing itself. No clear figure means no fee is quoted. Results are cached for 6
+hours. To add a course, add its official page to `FEE_PAGES`. If Amity shows no
+rupee fee, a dated snapshot in that file is used, so refresh it when fees change.
+
 **Course brochures:** `src/lib/drafts/brochure-catalog.ts` finds the PDF for an
-exact university and course. It is lookup only and sends nothing. No match, or an
-entry marked `needsVerification`, returns null and a person takes over. Students
-get the PDF file, never a Drive or download link.
+exact university and course. No match, or an entry marked `needsVerification`,
+returns null and a person takes over. Students get the PDF file, never a Drive or
+download link. `src/lib/ai/brochure-delivery.ts` matches the request and builds
+the WhatsApp document message, but **sends nothing**: the AI replies, then hands
+the chat to a person with the file name to attach. Automatic delivery still needs:
+
+1. The PDFs in a private `course-brochures` storage bucket, stored as
+   `<University>/<catalog file>`.
+2. A step that uploads the PDF to Meta and sends the message with its media id.
 
 ## Roles
 

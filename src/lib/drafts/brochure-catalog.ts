@@ -1,7 +1,7 @@
 /**
  * Course brochure catalog: file names only, no Drive ids or links.
  *
- * Lookup only. Nothing here sends, and no flow or automation uses it yet. A
+ * Lookup only. Nothing here sends; `lib/ai/brochure-delivery.ts` uses it. A
  * student may only ever receive the PDF file itself as a WhatsApp document,
  * never a Drive or download link. No match means a counsellor takes over.
  *

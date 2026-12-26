@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   loadAiConfig: vi.fn(),
   buildConversationContext: vi.fn(),
   retrieveKnowledge: vi.fn(),
+  buildFeeContext: vi.fn(),
   generateReply: vi.fn(),
   engineSendText: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
@@ -24,6 +25,10 @@ const h = vi.hoisted(() => ({
 vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
+vi.mock('./university-fees', async (original) => ({
+  ...(await original<typeof import('./university-fees')>()),
+  buildFeeContext: h.buildFeeContext,
+}))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
@@ -127,6 +132,7 @@ beforeEach(() => {
   h.loadAiConfig.mockResolvedValue(aiConfig())
   h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'hi' }])
   h.retrieveKnowledge.mockResolvedValue([])
+  h.buildFeeContext.mockResolvedValue(null)
   h.generateReply.mockResolvedValue({ text: 'Hello!', handoff: false })
   h.engineSendText.mockResolvedValue({ whatsapp_message_id: 'm1' })
   h.loadAccountMetaCredentials.mockResolvedValue({
@@ -134,6 +140,35 @@ beforeEach(() => {
     accessToken: 'tok',
   })
   h.sendTypingIndicator.mockResolvedValue(undefined)
+})
+
+describe('dispatchInboundToAiReply — live fees', () => {
+  it('puts the fetched fee block in the system prompt', async () => {
+    h.buildFeeContext.mockResolvedValue('Fee details: Semester fee: ₹20,400')
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.buildFeeContext).toHaveBeenCalledWith([{ role: 'user', content: 'hi' }])
+    expect(h.generateReply.mock.calls[0][0].systemPrompt).toContain('Semester fee: ₹20,400')
+  })
+
+  it('does not look up a fee while auto-reply is off', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyEnabled: false }))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.buildFeeContext).not.toHaveBeenCalled()
+  })
+})
+
+describe('dispatchInboundToAiReply — brochure requests', () => {
+  it.each([
+    ['LPU BCA brochure', 'Attach the PDF: LPU BCA Brochure.pdf'],
+    ['Amrita BCA brochure', 'no verified match'],
+  ])('%s: replies without a link, then hands over to a person', async (ask, note) => {
+    h.buildConversationContext.mockResolvedValue([{ role: 'user', content: ask }])
+    h.generateReply.mockResolvedValue({ text: 'share ചെയ്ത് തരാം https://drive.google.com/x', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText.mock.calls[0][0].text).toBe('share ചെയ്ത് തരാം')
+    expect(h.state.updatePayload?.ai_autoreply_disabled).toBe(true)
+    expect(h.state.updatePayload?.ai_handoff_summary).toContain(note)
+  })
 })
 
 describe('dispatchInboundToAiReply — eligibility gates', () => {

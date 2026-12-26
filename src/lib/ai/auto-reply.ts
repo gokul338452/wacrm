@@ -7,6 +7,8 @@ import { buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
+import { buildFeeContext } from './university-fees'
+import { buildBrochureReply, removeLinks } from './brochure-delivery'
 import {
   engineSendText,
   loadAccountMetaCredentials,
@@ -123,24 +125,58 @@ export async function dispatchInboundToAiReply(
     }
 
     // Ground the reply in the account's knowledge base (best-effort).
-    const knowledge = await retrieveKnowledge(
-      db,
-      accountId,
-      config,
-      latestUserMessage(messages),
-    )
+    const [knowledge, feeContext] = await Promise.all([
+      retrieveKnowledge(db, accountId, config, latestUserMessage(messages)),
+      buildFeeContext(messages),
+    ])
+
+    const brochure = buildBrochureReply(messages)
 
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
+      turnContext: [feeContext, brochure?.context],
     })
 
-    const { text, handoff, usage } = await generateReply({
+    const { text: rawText, handoff, usage } = await generateReply({
       config,
       systemPrompt,
       messages,
     })
+
+    const text = brochure ? removeLinks(rawText) : rawText
+
+    // We (a) pause the bot here (sticky until re-enabled), (b) route the
+    // conversation to the configured handoff agent — null leaves it in the
+    // shared queue — and (c) leave a short internal note so whoever picks it
+    // up has context. Assigning fires the `on_conversation_assigned`
+    // trigger, which notifies the agent.
+    const handOff = async (extraNote: string) => {
+      const summary = buildHandoffSummary({
+        messages,
+        replyCount: conv.ai_reply_count ?? 0,
+      })
+      await db
+        .from('conversations')
+        .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary + extraNote })
+        .eq('id', conversationId)
+      // Only set the assignee when a target is configured AND the thread
+      // isn't already owned — never stomp an existing human assignment.
+      if (config.handoffAgentId) {
+        await db
+          .from('conversations')
+          .update({ assigned_agent_id: config.handoffAgentId })
+          .eq('id', conversationId)
+          .is('assigned_agent_id', null)
+      }
+    }
+    // Internal note only: tells the person which PDF to attach.
+    const note = !brochure
+      ? ''
+      : brochure.result.status === 'matched'
+        ? ` Attach the PDF: ${brochure.result.match.filename}`
+        : ' Brochure asked: no verified match, check before sharing.'
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -156,31 +192,10 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
+    // The model can't (or shouldn't) answer — stop auto-replying on this
+    // thread and hand it to a human.
     if (handoff || !text) {
-      // The model can't (or shouldn't) answer — stop auto-replying on
-      // this thread and hand it to a human. We (a) pause the bot here
-      // (sticky until re-enabled), (b) route the conversation to the
-      // configured handoff agent — null leaves it in the shared queue —
-      // and (c) leave a short internal note so whoever picks it up has
-      // context. Assigning fires the `on_conversation_assigned` trigger,
-      // which notifies the agent.
-      const summary = buildHandoffSummary({
-        messages,
-        replyCount: conv.ai_reply_count ?? 0,
-      })
-      await db
-        .from('conversations')
-        .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary })
-        .eq('id', conversationId)
-      // Only set the assignee when a target is configured AND the thread
-      // isn't already owned — never stomp an existing human assignment.
-      if (config.handoffAgentId) {
-        await db
-          .from('conversations')
-          .update({ assigned_agent_id: config.handoffAgentId })
-          .eq('id', conversationId)
-          .is('assigned_agent_id', null)
-      }
+      await handOff(note)
       return
     }
 
@@ -221,6 +236,10 @@ export async function dispatchInboundToAiReply(
       text,
       aiGenerated: true,
     })
+
+    // The bot cannot attach the PDF yet, so a person always completes a
+    // brochure request.
+    if (brochure) await handOff(note)
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
