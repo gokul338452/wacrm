@@ -34,8 +34,9 @@ afterEach(() => {
 
 describe('no verified fee', () => {
   it.each([
-    ['Manipal Jaipur MBA fee എത്രയാണ്?', 1],
-    ['Sikkim Manipal BBA fee ethra?', 1],
+    ['Manipal Jaipur MBA fee എത്രയാണ്?', 0],
+    ['Sikkim Manipal BBA fee ethra?', 0],
+    ['LPU BBA fee?', 1],
     ['LPU B.Com fee?', 0],
     ['LPU or Amity BCA fee?', 0],
   ])('%s: a figure from the model is replaced', async (ask, fetches) => {
@@ -92,6 +93,52 @@ describe('verified fee', () => {
   it('takes the allowed amounts from the fetched lines', () => {
     expect([...allowedAmounts(LPU_BCA)]).toEqual([20400, 2000, 1000])
     expect(allowedAmounts(null).size).toBe(0)
+  })
+})
+
+describe('Manipal is held back whatever its page returns', () => {
+  const page = '<p>Total course fee</p><p>INR 1,84,000</p><p>Programme fee</p><p>INR 1,20,000</p>'
+  beforeEach(() => fetchMock.mockImplementation(async () => new Response(page)))
+
+  it.each(['Manipal Jaipur MBA fee എത്രയാണ്?', 'Sikkim Manipal MBA fee എത്രയാണ്?'])(
+    '%s: nothing fetched, no allowed amounts',
+    async (ask) => {
+      const fee = await buildFeeReply([user(ask)])
+      expect(fee!.fee).toBeNull()
+      expect(fee!.context).toContain('NO fetched fee')
+      expect(allowedAmounts(fee!.fee).size).toBe(0)
+      expect(fetchMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    [['Manipal fee എത്രയാണ്?']],
+    [['manipal total ethra']],
+    [['MUJ MBA total?']],
+    [['മണിപ്പാൽ MBA എത്രയാണ്']],
+    [['smu mba fees']],
+    [['Manipal Jaipur MBA', 'fee?']],
+    [['LPU BCA fee?', 'Manipal?', 'MBA fee?']],
+  ])('%j: replaced', async (turns) => {
+    const messages = turns.map(user)
+    const fee = await buildFeeReply(messages)
+    expect(fee!.fee).toBeNull()
+    for (const text of ['Total ₹1,84,000 ആണ്.', '1,20,000 aanu', '1.84 lakh']) {
+      expect(await guardFeeReply({ text, fee, messages })).toEqual({ text: FEE_CHECK_REPLY, blocked: true })
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('ignores a fee object that claims to be verified', async () => {
+    const claimed = official('Manipal Jaipur', 'MBA', ['Total course fee: ₹1,84,000'])
+    expect((await guard('Total ₹1,84,000', claimed, 'Manipal Jaipur MBA fee?')).blocked).toBe(true)
+    expect((await guard('Manipal Jaipur MBA ₹1,84,000', claimed, 'MBA fee?')).blocked).toBe(true)
+  })
+
+  it('does not hold back LPU after the student moves on from Manipal', async () => {
+    const messages = [user('Manipal MBA fee?'), user('LPU BCA fee?')]
+    const text = 'LPU BCA semester fee ₹20,400 ആണ്.'
+    expect(await guardFeeReply({ text, fee: { context: '', fee: LPU_BCA }, messages })).toEqual({ text, blocked: false })
   })
 })
 

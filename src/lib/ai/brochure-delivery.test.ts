@@ -105,6 +105,15 @@ describe('reply text', () => {
     expect(buildBrochureReply([user('hello')])).toBeNull()
   })
 
+  it('stays on the course the student asked about', () => {
+    const { context } = buildBrochureReply([user('LPU BCA brochure')])!
+    expect(context).toContain('LPU BCA')
+    expect(context).toContain("about that SAME course only: the student's qualification")
+    for (const ask of ['LPU BCA brochure', 'Amrita BCA brochure']) {
+      expect(buildBrochureReply([user(ask)])!.context).toContain('Never ask whether the student wants to look at another course')
+    }
+  })
+
   it('strips links', () => {
     expect(removeLinks('Brochure: [here](https://drive.google.com/a) ok')).toBe('Brochure: here ok')
     expect(removeLinks('See drive.google.com/file/d/1 now')).toBe('See now')

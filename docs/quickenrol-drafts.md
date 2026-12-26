@@ -61,7 +61,9 @@ official programme page when a student asks the fee of one chosen university and
 course. It feeds the playground, the inbox draft and the auto-reply, and it sends
 nothing itself. No clear figure means no fee is quoted. After the model writes a
 reply, `src/lib/ai/fee-guard.ts` checks every amount in it. If one was not on the
-fetched page, the whole reply is replaced and a person takes over. Results are cached for 6
+fetched page, the whole reply is replaced and a person takes over. Manipal Jaipur and Sikkim
+Manipal are held back (`HELD_BACK`): their pages are never fetched and no figure
+is allowed, until their fees are approved. Results are cached for 6
 hours. To add a course, add its official page to `FEE_PAGES`. If Amity shows no
 rupee fee, a dated snapshot in that file is used, so refresh it when fees change.
 

@@ -27,6 +27,7 @@ const ask = async (content: string) => {
 
 beforeEach(() => {
   clearFeeCache()
+  h.fetch.mockReset()
   vi.stubGlobal('fetch', h.fetch)
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -40,6 +41,20 @@ describe('POST /api/ai/playground fee guard', () => {
       expect(await ask(question)).toEqual({ reply: FEE_CHECK_REPLY, handoff: true })
     },
   )
+
+  // Live regression: the page is blocked for some servers but answered Vercel,
+  // so the fee was fetched, counted as verified and passed.
+  it.each([
+    ['Manipal Jaipur MBA fee എത്രയാണ്?', 'Manipal Jaipur online MBA-യുടെ total course fee ₹1,84,000 ആണ്.', '<p>Total course fee</p><p>INR 1,84,000</p>'],
+    ['Sikkim Manipal MBA fee എത്രയാണ്?', 'Sikkim Manipal MBA fee ₹1,20,000 ആണ്.', '<p>Programme fee</p><p>INR 1,20,000</p>'],
+  ])('%s: holds back the figure even when the page answers', async (question, reply, page) => {
+    h.fetch.mockResolvedValue(new Response(page))
+    h.generateReply.mockResolvedValue({ text: reply, handoff: false })
+    const result = await ask(question)
+    expect(result).toEqual({ reply: FEE_CHECK_REPLY, handoff: true })
+    expect(result.reply).not.toMatch(/\d/)
+    expect(h.fetch).not.toHaveBeenCalled()
+  })
 
   it('passes the fetched LPU fee unchanged', async () => {
     h.fetch.mockResolvedValue(new Response('<p>Applicable Fee: Rs. 20,400 per sem</p>'))

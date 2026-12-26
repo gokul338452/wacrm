@@ -1,8 +1,10 @@
 import type { ChatMessage } from './types'
 import {
   asksFee,
+  choseHeldBack,
   detectFeeRequest,
   fetchUniversityFee,
+  mentionsHeldBack,
   type FeeReply,
   type UniversityFee,
 } from './university-fees'
@@ -111,6 +113,9 @@ export interface GuardedReply {
  * `fee` is the lookup made before generation, or null when the student did
  * not ask a fee. In that case only a reply that volunteers a fee is checked,
  * against the official page for the course being discussed.
+ *
+ * A held-back university (Manipal) named by the student or in the reply has
+ * no allowed amounts at all, even if a fee was somehow fetched.
  */
 export async function guardFeeReply(args: {
   text: string
@@ -120,11 +125,13 @@ export async function guardFeeReply(args: {
   const { text, fee, messages } = args
   const found = findAmounts(text)
 
+  const heldBack = mentionsHeldBack(text) || choseHeldBack(messages)
+
   let toCheck = found
-  let verified = fee?.fee ?? null
+  let verified = heldBack ? null : (fee?.fee ?? null)
   if (!fee) {
-    toCheck = asksFee(text) ? found.filter((a) => a.isFee) : []
-    if (toCheck.length > 0) {
+    toCheck = heldBack || asksFee(text) ? found.filter((a) => a.isFee) : []
+    if (toCheck.length > 0 && !heldBack) {
       const request = detectFeeRequest(messages)
       verified = request && (await fetchUniversityFee(request))
     }
@@ -132,5 +139,6 @@ export async function guardFeeReply(args: {
 
   const allowed = allowedAmounts(verified)
   const blocked = toCheck.some((a) => a.value === null || !allowed.has(a.value))
+  if (blocked) console.warn('[ai fees] reply held back: unverified amount')
   return blocked ? { text: FEE_CHECK_REPLY, blocked } : { text, blocked }
 }

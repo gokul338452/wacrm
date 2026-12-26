@@ -180,14 +180,18 @@ export function buildBrochureDocumentPayload(args: { to: string; mediaId: string
 
 const NO_LINK = 'Never write any link, web address, file path or Google Drive mention, and do not invent brochure contents.'
 
+const SAME_COURSE = 'Never ask whether the student wants to look at another course or university ("വേറെ course നോക്കുന്നുണ്ടോ").'
+
 const HANDOFF_CONTEXT =
   'Brochure request: there is no verified brochure for exactly this university and course. ' +
   'Say "check ചെയ്തിട്ട് share ചെയ്ത് തരാം" and nothing that implies a file is attached. ' +
-  `Do not offer another course's or university's brochure. A person takes over after this message. ${NO_LINK}`
+  `Do not offer another course's or university's brochure. ${SAME_COURSE} A person takes over after this message. ${NO_LINK}`
 
 const matchedContext = ({ university, course }: BrochureMatch) =>
   `Brochure request: the verified brochure PDF for ${university} ${course} is available and is shared as a file, separately from this text. ` +
-  `Say "Brochure-ഉം details-ഉം share ചെയ്ത് തരാം" for that university and course, then ask one next question. ${NO_LINK}`
+  `Say "Brochure-ഉം details-ഉം share ചെയ്ത് തരാം" for that university and course, then ask one question about that SAME course only: ` +
+  'the student\'s qualification or, if already given, the next step (application start or a short counsellor call). ' +
+  `${SAME_COURSE} ${NO_LINK}`
 
 export interface BrochureReply {
   result: BrochureResult

@@ -70,6 +70,18 @@ const ALLOWED_HOSTS = new Set([
   'amityonline.com',
 ])
 
+/**
+ * No fee is fetched or quoted for these, whatever their pages return. The
+ * Manipal sites refuse automated requests (403) from some networks and answer
+ * others, so a successful fetch is not permission to quote. Remove a name only
+ * once Gokul approves its fees; `HELD_BACK_NAME` must change with it.
+ */
+const HELD_BACK: ReadonlySet<University> = new Set<University>(['Manipal Jaipur', 'Sikkim Manipal'])
+const HELD_BACK_NAME = /\b(?:manipal|muj|smu|sikkim)|മണിപ്പാ|മണിപാ|സിക്കിം/i
+
+/** Loose on purpose: a bare "Manipal" counts, without knowing which one. */
+export const mentionsHeldBack = (text: string): boolean => HELD_BACK_NAME.test(text)
+
 /** Exact host match, so test./staging hosts and aggregators never pass. */
 export function isOfficialFeeUrl(raw: string): boolean {
   try {
@@ -304,6 +316,16 @@ export function detectChoice(messages: ChatMessage[]): CourseChoice | null {
   return { university: university.value, course: course.value, courseText }
 }
 
+/** The newest student turn that names a university names a held-back one. */
+export function choseHeldBack(messages: ChatMessage[]): boolean {
+  const named = messages.findLast(
+    (m) =>
+      m.role === 'user' &&
+      (mentionsHeldBack(m.content) || matches(UNIVERSITY_PATTERNS, m.content).length > 0),
+  )
+  return named !== undefined && mentionsHeldBack(named.content)
+}
+
 /** The chosen programme to price, or null. */
 export function detectFeeRequest(messages: ChatMessage[]): FeeRequest | null {
   const choice = detectChoice(messages)
@@ -328,6 +350,7 @@ export function hasFeeIntent(messages: ChatMessage[]): boolean {
   const latest = user.at(-1)
   if (!latest) return false
   if (FEE_WORDS.test(latest)) return true
+  if (mentionsHeldBack(latest) && FEE_FOLLOW_UP.test(latest)) return true
   const followsUp =
     FEE_FOLLOW_UP.test(latest) ||
     matches(UNIVERSITY_PATTERNS, latest).length > 0 || matches(COURSE_PATTERNS, latest).length > 0
@@ -605,9 +628,10 @@ async function fetchOfficialPage(startUrl: string): Promise<string> {
 
 /** Current official fee for the request, or null. Never throws. */
 export async function fetchUniversityFee(request: FeeRequest): Promise<UniversityFee | null> {
+  const { university, course } = request
+  if (HELD_BACK.has(university)) return null
   const programme = findProgramme(request)
   if (!programme) return null
-  const { university, course } = request
   const { url, subject } = programme
 
   const cached = cache.get(url)
@@ -646,6 +670,7 @@ export async function fetchUniversityFee(request: FeeRequest): Promise<Universit
     fetchedAt: new Date().toISOString(),
     ...(snapshotDate ? { snapshotDate } : {}),
   }
+  console.info(`[ai fees] ${university} ${course}: official fee fetched`)
   cache.set(url, { fee, expiresAt: Date.now() + CACHE_TTL_MS })
   return fee
 }
@@ -692,7 +717,7 @@ export interface FeeReply {
 export async function buildFeeReply(messages: ChatMessage[]): Promise<FeeReply | null> {
   try {
     if (!hasFeeIntent(messages)) return null
-    const request = detectFeeRequest(messages)
+    const request = choseHeldBack(messages) ? null : detectFeeRequest(messages)
     const fee = request && (await fetchUniversityFee(request))
     return { context: fee ? formatFeeContext(fee) : NO_FEE_CONTEXT, fee }
   } catch (err) {
