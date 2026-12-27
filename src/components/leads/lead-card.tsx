@@ -6,9 +6,9 @@ import { cn } from '@/lib/utils';
 import { logContact } from '@/hooks/use-leads';
 import { STAGES, dialNumber, dueOf, formatDate, stageOf, statusOf, type Lead } from '@/lib/leads/leads';
 
-/** Tap the card for the lead, More for text that does not fit. `flat` is for a list inside another card. */
-export function LeadCard({ lead, onOpen, owner, reason, flat }: {
-  lead: Lead; onOpen: () => void; owner?: string; reason?: string; flat?: boolean;
+/** Tap the card for the lead, More for text that does not fit. `flat` is for a list inside another card, `added` shows the date it came in. */
+export function LeadCard({ lead, onOpen, owner, reason, flat, added }: {
+  lead: Lead; onOpen: () => void; owner?: string; reason?: string; flat?: boolean; added?: boolean;
 }) {
   const s = statusOf(lead.status);
   const due = dueOf(lead);
@@ -29,6 +29,7 @@ export function LeadCard({ lead, onOpen, owner, reason, flat }: {
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-foreground"><i className={cn('size-1.5 rounded-full', s.dot)} />{s.label}</span>
           {stage && <span data-clamp className={cn('max-w-full rounded-full bg-primary/10 px-2 py-0.5 text-primary', cut)}>{stage}</span>}
+          {added && <span className="text-foreground">Added {formatDate(lead.created_at)}</span>}
           {due && due !== 'none' && <span className={cn('rounded-full px-2 py-0.5', due === 'overdue' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>{due === 'overdue' ? 'Overdue ' : due === 'today' ? 'Today ' : ''}{formatDate(lead.next_followup)}</span>}
           {lead.disabled && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Disabled</span>}
           {admission && <span data-clamp className={cn('max-w-full text-foreground', cut)}>{admission}</span>}

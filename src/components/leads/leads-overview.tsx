@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { LatestLeads } from '@/components/leads/latest-leads';
 import { LeadDialog } from '@/components/leads/lead-dialog';
 import { RecentActivity, seeAll } from '@/components/leads/recent-activity';
 import { TodayCard } from '@/components/leads/today-card';
@@ -44,6 +45,8 @@ export function LeadsOverview() {
     <section className="mx-auto w-full max-w-7xl space-y-4">
       <h1 className="truncate text-xl font-bold tracking-tight md:text-2xl">{profileLoading ? 'Hi' : greetingFor(accountRole, profile?.full_name)}</h1>
       {failed && !leads && <button className="min-h-11 text-sm text-destructive underline" onClick={() => void reload()}>Could not load leads. Try again</button>}
+
+      {(leads || !failed) && <LatestLeads leads={leads} onOpen={setOpenId} />}
 
       <section aria-label="Leads" className={cn(box, 'p-3')}>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, istDay, istMoment } from '@/lib/ist';
-import { STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, moveTo, nextFreeDay, stagesFor, type Lead } from './leads';
+import { STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, moveTo, nextFreeDay, stagesFor, type Lead } from './leads';
 
 const at = (day: string, time: string) => new Date(istMoment(day, time));
 const now = at('2026-12-25', '15:00');
@@ -19,6 +19,15 @@ describe('leads', () => {
     expect(dueOf(l(at('2026-12-26', '00:00')), now)).toBe('upcoming');
     expect(dueOf(l(null), now)).toBe('none');
     expect(dueOf({ ...l(null), status: 'admission_done' }, now)).toBeNull();
+  });
+  it('keeps open leads from the last seven India days as latest', () => {
+    const on = (d: string, time: string, p: Partial<Lead> = {}) => isLatest(lead({ created_at: istMoment(d, time), ...p }), now);
+    expect(on('2026-12-25', '14:00')).toBe(true);
+    expect(on('2026-12-19', '00:00')).toBe(true);
+    expect(on('2026-12-18', '23:59')).toBe(false);
+    expect(on('2026-12-25', '14:00', { status: 'admission_done' })).toBe(false);
+    expect(on('2026-12-25', '14:00', { disabled: true })).toBe(false);
+    expect(on('2026-12-25', '14:00', { deleted_at: now.toISOString() })).toBe(false);
   });
   it('counts follow-ups done, due and overdue today without counting a lead twice', () => {
     const today = now.toISOString();
