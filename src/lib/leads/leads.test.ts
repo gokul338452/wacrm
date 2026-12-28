@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, istDay, istMoment } from '@/lib/ist';
-import { STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, matchesSearch, moveTo, stagesFor, type Lead } from './leads';
+import { STAGES, addedBetween, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, matchesSearch, moveTo, stagesFor, type Lead } from './leads';
 
 const at = (day: string, time: string) => new Date(istMoment(day, time));
 const now = at('2026-12-25', '15:00');
@@ -39,9 +39,25 @@ describe('leads', () => {
     expect(on('2026-12-25', '14:00')).toBe(true);
     expect(on('2026-12-19', '00:00')).toBe(true);
     expect(on('2026-12-18', '23:59')).toBe(false);
+    // A call, note or date change takes it out at once.
+    expect(on('2026-12-25', '14:00', { handled_at: now.toISOString() })).toBe(false);
     expect(on('2026-12-25', '14:00', { status: 'admission_done' })).toBe(false);
     expect(on('2026-12-25', '14:00', { disabled: true })).toBe(false);
     expect(on('2026-12-25', '14:00', { deleted_at: now.toISOString() })).toBe(false);
+  });
+  it('writes the time until the caller was back', () => {
+    const call = (seconds?: number) => describeActivity({ action: 'call_opened', details: { seconds } });
+    expect(call()).toBe('Call started');
+    expect(call(45)).toBe('Call started, back in the CRM after 45 sec');
+    expect(call(200)).toBe('Call started, back in the CRM after 3 min 20 sec');
+    expect(call(120)).toBe('Call started, back in the CRM after 2 min');
+  });
+  it('finds leads by the India day they were added', () => {
+    const l = { created_at: '2026-12-24T18:30:00Z' }; // 25 Dec, midnight in India
+    expect(addedBetween(l, '2026-12-25', '2026-12-25')).toBe(true);
+    expect(addedBetween(l, '', '2026-12-24')).toBe(false);
+    expect(addedBetween(l, '2026-12-26', '')).toBe(false);
+    expect(addedBetween(l, '', '')).toBe(true);
   });
   it('counts follow-ups done, due and overdue today without counting a lead twice', () => {
     const today = now.toISOString();

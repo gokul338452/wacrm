@@ -6,16 +6,17 @@ import { cn } from '@/lib/utils';
 import { logContact } from '@/hooks/use-leads';
 import { useNow } from '@/hooks/use-now';
 import { formatTime, istTime } from '@/lib/ist';
-import { STAGES, dialNumber, dueOf, formatDate, stageOf, statusOf, type Lead } from '@/lib/leads/leads';
+import { STAGES, dialNumber, dueOf, formatDate, isLatest, stageOf, statusOf, type Lead } from '@/lib/leads/leads';
 
 const DUE_LABEL = { overdue: 'Overdue, ', urgent: 'Urgent, ', upcoming: '', called: 'Called, set next date. Was ' };
 
 /** Tap the card for the lead, More for text that does not fit. `flat` is for a list inside another card, `added` shows the date it came in. */
-export function LeadCard({ lead, onOpen, owner, reason, flat, added }: {
-  lead: Lead; onOpen: () => void; owner?: string; reason?: string; flat?: boolean; added?: boolean;
+export function LeadCard({ lead, onOpen, owner, reason, flat, added, contact }: {
+  lead: Lead; onOpen: () => void; owner?: string; reason?: string; flat?: boolean; added?: boolean; contact?: string;
 }) {
   const s = statusOf(lead.status);
-  const due = dueOf(lead, useNow());
+  const now = useNow();
+  const due = dueOf(lead, now);
   const at = stageOf(lead);
   const stage = at ? STAGES[at]?.label : reason;
   const name = lead.name || 'No name';
@@ -33,12 +34,14 @@ export function LeadCard({ lead, onOpen, owner, reason, flat, added }: {
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-foreground"><i className={cn('size-1.5 rounded-full', s.dot)} />{s.label}</span>
           {stage && <span data-clamp className={cn('max-w-full rounded-full bg-primary/10 px-2 py-0.5 text-primary', cut)}>{stage}</span>}
+          {isLatest(lead, now) && <span className="rounded-full bg-green-700 px-2 py-0.5 font-semibold text-white">New</span>}
           {added && <span className="text-foreground">Added {formatDate(lead.created_at)}</span>}
           {due && due !== 'none' && <span className={cn('rounded-full px-2 py-0.5', due === 'overdue' ? 'bg-red-900 font-semibold text-white' : due === 'urgent' ? 'bg-red-600 font-semibold text-white' : 'bg-muted text-muted-foreground')}>
             {due === 'today' ? `Today, ${formatTime(istTime(lead.next_followup!))}` : `${DUE_LABEL[due]}${formatDate(lead.next_followup, true)}`}</span>}
           {lead.disabled && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Disabled</span>}
           {admission && <span data-clamp className={cn('max-w-full text-foreground', cut)}>{admission}</span>}
           {owner && <span data-clamp className={cn('max-w-full text-muted-foreground', cut)}>{owner}</span>}
+          {contact && <span className="w-full font-medium text-green-700 dark:text-green-400">{contact}</span>}
           {canExpand && <MoreButton open={open} onClick={toggle} className="pointer-events-auto" />}
         </span>
       </div>

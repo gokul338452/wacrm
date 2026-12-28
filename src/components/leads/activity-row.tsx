@@ -1,5 +1,6 @@
 'use client';
 
+import { MessageCircle, Phone } from 'lucide-react';
 import { MoreButton, useExpand } from '@/components/ui/expandable';
 import { formatDate, formatTime, istDay, istTime } from '@/lib/ist';
 import { describeActivity, type Lead, type LeadActivity } from '@/lib/leads/leads';
@@ -10,6 +11,7 @@ export function ActivityRow({ activity, lead, ready, onOpen, withDay }: {
   activity: LeadActivity; lead?: Lead; ready: boolean; onOpen: () => void; withDay?: boolean;
 }) {
   const what = describeActivity(activity);
+  const Icon = activity.action === 'call_opened' ? Phone : activity.action === 'whatsapp_opened' ? MessageCircle : null;
   const name = lead ? lead.name || lead.phone : ready ? 'Lead not available' : 'Loading';
   const by = activity.actor_name || 'System';
   const at = formatTime(istTime(activity.created_at));
@@ -25,7 +27,7 @@ export function ActivityRow({ activity, lead, ready, onOpen, withDay }: {
             {withDay && istDay(activity.created_at) !== istDay() ? formatDate(activity.created_at) : at}
           </time>
         </div>
-        <span data-clamp className={cn('text-muted-foreground', cut)}>{what}</span>
+        <span data-clamp className={cn(Icon ? 'font-medium text-green-700 dark:text-green-400' : 'text-muted-foreground', cut)}>{Icon && <Icon className="mr-1.5 inline size-3.5" />}{what}</span>
         <div className="flex items-start gap-3 text-xs text-muted-foreground">
           <span data-clamp className={cn('min-w-0 flex-1', cut)}>By {by}</span>
           {canExpand && <MoreButton open={open} onClick={toggle} className="pointer-events-auto" />}

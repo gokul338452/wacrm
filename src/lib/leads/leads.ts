@@ -24,6 +24,8 @@ export interface Lead {
   assigned_at: string | null;
   next_followup: string | null;
   last_followup_at: string | null;
+  /** Last call, WhatsApp, note, status, stage or follow-up date change by a person. */
+  handled_at?: string | null;
   note: string | null;
   wants_loan: boolean;
   disabled: boolean;
@@ -117,9 +119,14 @@ export function dueOf(l: Pick<Lead, 'status' | 'next_followup' | 'disabled' | 'd
 }
 
 export const LATEST_DAYS = 7;
-/** Added in the last seven India days, today included, and still to be followed up. */
-export const isLatest = (l: Pick<Lead, 'status' | 'disabled' | 'deleted_at' | 'created_at'>, now = new Date()): boolean =>
-  isOpen(l) && !l.disabled && !l.deleted_at && istDay(l.created_at) > addDays(istDay(now), -LATEST_DAYS);
+/** New: added in the last seven India days, today included, and nobody has called, written or changed its date yet. */
+export const isLatest = (l: Pick<Lead, 'status' | 'disabled' | 'deleted_at' | 'created_at' | 'handled_at'>, now = new Date()): boolean =>
+  isOpen(l) && !l.disabled && !l.deleted_at && !l.handled_at && istDay(l.created_at) > addDays(istDay(now), -LATEST_DAYS);
+/** Added between two India days, both included. An empty end is open. */
+export const addedBetween = (l: Pick<Lead, 'created_at'>, from: string, to: string): boolean => {
+  const day = istDay(l.created_at);
+  return (!from || day >= from) && (!to || day <= to);
+};
 
 /** Today's follow-ups. Done is a lead followed up today that is no longer waiting, so none counts twice. */
 export function followupProgress(leads: Lead[], now = new Date()): { overdue: number; urgent: number; today: number; done: number } {
@@ -159,12 +166,14 @@ export function moveTo(column: string, lead: Pick<Lead, 'status' | 'stage'>): Pi
 
 export interface LeadActivity {
   id: string; lead_id: string; action: string; actor_name: string | null; created_at: string;
-  details: { from?: string; to?: string; text?: string; count?: number; kind?: string };
+  details: { from?: string; to?: string; text?: string; count?: number; kind?: string; seconds?: number };
 }
 const formLabel = (kind?: string) => (kind && isFormKind(kind) ? FORM_LABEL[kind] : 'Student form');
 const label = (v?: string) => (v ? STATUSES.find((s) => s.id === v)?.label ?? STAGES[v]?.label ?? v : '');
+/** 200 as "3 min 20 sec". */
+export const formatLength = (s: number): string => (s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} sec` : ''}`);
 export function describeActivity(a: Pick<LeadActivity, 'action' | 'details'>): string {
-  const { from, to, text, count, kind } = a.details ?? {};
+  const { from, to, text, count, kind, seconds } = a.details ?? {};
   switch (a.action) {
     case 'lead_created': return 'Lead created';
     case 'status_changed': return `Status: ${from ? `${label(from)} to ` : ''}${label(to)}`;
@@ -176,8 +185,8 @@ export function describeActivity(a: Pick<LeadActivity, 'action' | 'details'>): s
     case 'followup_limit_override': return `Daily limit passed by an admin (${count} on ${formatDate(to)})`;
     case 'lead_assigned': return to ? `Assigned to ${to}` : 'Assigned';
     case 'lead_unassigned': return 'Unassigned';
-    case 'call_opened': return 'Call started from the CRM';
-    case 'whatsapp_opened': return 'WhatsApp opened from the CRM';
+    case 'call_opened': return `Call started${seconds ? `, back in the CRM after ${formatLength(seconds)}` : ''}`;
+    case 'whatsapp_opened': return 'WhatsApp opened';
     case 'link_generated': return `${formLabel(kind)} link generated`;
     case 'link_revoked': return `${formLabel(kind)} link cancelled`;
     case 'form_submitted': return `${formLabel(kind)} form received`;

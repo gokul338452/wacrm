@@ -3,6 +3,7 @@
 import { Suspense, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
+import { DayPicker } from '@/components/leads/day-picker';
 import { Pick } from '@/components/leads/fields';
 import { LeadCard } from '@/components/leads/lead-card';
 import { LeadDialog } from '@/components/leads/lead-dialog';
@@ -13,7 +14,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useLeads } from '@/hooks/use-leads';
 import { useNow } from '@/hooks/use-now';
 import { canAddLead } from '@/lib/leads/permissions';
-import { STAGES, STATUSES, dueOf, isLatest, matchesSearch, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
+import { STAGES, STATUSES, addedBetween, dueOf, isLatest, matchesSearch, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
 import { cn } from '@/lib/utils';
 
 const PAGE = 50;
@@ -21,7 +22,7 @@ const PAGE = 50;
 const GROUPS = [
   { id: 'urgent', label: 'Urgent', on: 'border-red-600 bg-red-600 text-white' },
   { id: 'overdue', label: 'Overdue', on: 'border-red-900 bg-red-900 text-white' },
-  { id: 'latest', label: 'Latest', on: 'border-green-700 bg-green-700 text-white' },
+  { id: 'latest', label: 'New leads', on: 'border-green-700 bg-green-700 text-white' },
 ];
 const isGroup = (id: string) => GROUPS.some((g) => g.id === id);
 
@@ -32,6 +33,9 @@ function Leads() {
   const [status, setStatus] = useState(params.get('status') ?? '');
   const [stage, setStage] = useState(params.get('stage') ?? '');
   const [q, setQ] = useState('');
+  // Days for New leads. With a day chosen, every lead added then is listed, called or not.
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   // Trash opens from Settings, for admins only.
   const [leftTrash, setLeftTrash] = useState(false);
   const trash = isAdmin && !leftTrash && params.get('view') === 'trash';
@@ -42,7 +46,8 @@ function Leads() {
   const found = useMemo(() => (leads ?? []).filter((l) => !!l.deleted_at === trash && matchesSearch(l, q)), [leads, q, trash]);
   const now = useNow();
   const inGroup = (l: Lead, id: string) => (id === 'latest' ? isLatest(l, now) : dueOf(l, now) === id);
-  const shown = found.filter((l) => (!status || (isGroup(status) ? inGroup(l, status) : l.status === status)) && (!stage || (stage === 'none' ? !stageOf(l) : stageOf(l) === stage)));
+  const byDay = status === 'latest' && !!(from || to);
+  const shown = found.filter((l) => (!status || (byDay ? addedBetween(l, from, to) : isGroup(status) ? inGroup(l, status) : l.status === status)) && (!stage || (stage === 'none' ? !stageOf(l) : stageOf(l) === stage)));
   const owner = (l: Lead) => staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned';
   const reason = (l: Lead) => reasons.find((r) => r.id === l.lost_reason_id)?.name;
   const open = leads?.find((l) => l.id === openId);
@@ -74,6 +79,14 @@ function Leads() {
           {!trash && GROUPS.map((g) => pill(g.id, g.label, found.filter((l) => inGroup(l, g.id)).length, g.on))}
           {pill('', 'All', found.length)}
           {STATUSES.map((s) => pill(s.id, s.label, found.filter((l) => l.status === s.id).length))}
+        </div>
+      )}
+      {leads && status === 'latest' && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="w-40"><DayPicker label="Added from" placeholder="From date" value={from} onChange={(d) => { setFrom(d); if (to && to < d) setTo(d); setLimit(PAGE); }} /></div>
+          <div className="w-40"><DayPicker label="Added to" placeholder="To date" value={to} min={from || undefined} onChange={(d) => { setTo(d); setLimit(PAGE); }} /></div>
+          {byDay && <Button className="max-md:h-11" variant="ghost" onClick={() => { setFrom(''); setTo(''); }}>Clear dates</Button>}
+          <p className="w-full text-xs text-muted-foreground">{byDay ? `${shown.length} added on these days, called or not.` : 'Not called or followed up yet. Choose dates to see every lead added then.'}</p>
         </div>
       )}
       {failed && !leads && <p className="text-sm text-destructive">Could not load leads. <button className="underline" onClick={() => void reload()}>Try again</button></p>}

@@ -4,14 +4,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fetchAllPages } from '@/lib/supabase/paged-query';
 import { useAuth } from '@/hooks/use-auth';
+import { startCall, watchCalls } from '@/lib/leads/call-timer';
 import type { Lead } from '@/lib/leads/leads';
 
 export interface Named { id: string; name: string; role?: string }
 
-/** Records that Call or WhatsApp was tapped. The link itself opens either way. */
-export function logContact(leadId: string, kind: 'call' | 'whatsapp') {
+/** Records that Call or WhatsApp was tapped, trying again after a bad connection. The link itself opens either way. */
+export function logContact(leadId: string, kind: 'call' | 'whatsapp', tries = 3) {
+  if (kind === 'call' && tries === 3) startCall(leadId);
   void createClient().rpc('log_lead_contact', { p_lead: leadId, p_kind: kind }).then(({ error }) => {
-    if (error) console.error('[leads] contact not recorded:', error.message);
+    if (!error) return;
+    if (tries > 1) window.setTimeout(() => logContact(leadId, kind, tries - 1), 5000);
+    else console.error('[leads] contact not recorded:', error.message);
   });
 }
 
@@ -73,6 +77,12 @@ export function useLeads() {
       void db.removeChannel(ch);
     };
   }, [accountId, reload]);
+
+  useEffect(() => watchCalls((lead, seconds) => {
+    void createClient().rpc('log_call_return', { p_lead: lead, p_seconds: seconds }).then(({ error }) => {
+      if (error) console.error('[leads] call time not recorded:', error.message);
+    });
+  }), []);
 
   return { leads, failed, reload, sources, reasons, staff, isAdmin: canManageMembers };
 }

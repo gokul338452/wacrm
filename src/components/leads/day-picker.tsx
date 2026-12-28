@@ -12,8 +12,8 @@ const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const shiftMonth = (first: string, by: 1 | -1) => `${addDays(first, by === 1 ? 32 : -1).slice(0, 7)}-01`;
 
 /** A date button that always reads "Select date" or "26 Dec 2026". Days are "2026-12-26" strings. */
-export function DayPicker({ value, onChange, min, counts, label }: {
-  value: string; onChange: (day: string) => void; min?: string; counts?: DayCounts; label: string;
+export function DayPicker({ value, onChange, min, counts, label, placeholder = 'Select date' }: {
+  value: string; onChange: (day: string) => void; min?: string; counts?: DayCounts; label: string; placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(`${(value || istDay()).slice(0, 7)}-01`);
@@ -21,9 +21,9 @@ export function DayPicker({ value, onChange, min, counts, label }: {
   const days = Array.from({ length: 31 }, (_, i) => addDays(month, i)).filter((d) => d.slice(0, 7) === month.slice(0, 7));
   return (
     <Popover open={open} onOpenChange={(o) => { setOpen(o); if (o) setMonth(`${(value || istDay()).slice(0, 7)}-01`); }}>
-      <PopoverTrigger render={<Button type="button" variant="outline" className="h-11 w-full justify-start md:h-9 font-normal" aria-label={`${label}: ${value ? formatDay(value) : 'Select date'}`} />}>
+      <PopoverTrigger render={<Button type="button" variant="outline" className="h-11 w-full justify-start md:h-9 font-normal" aria-label={`${label}: ${value ? formatDay(value) : placeholder}`} />}>
         <CalendarDays className="text-muted-foreground" />
-        <span className={cn(!value && 'text-muted-foreground')}>{value ? formatDay(value) : 'Select date'}</span>
+        <span className={cn(!value && 'text-muted-foreground')}>{value ? formatDay(value) : placeholder}</span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72">
         <div className="flex items-center justify-between">

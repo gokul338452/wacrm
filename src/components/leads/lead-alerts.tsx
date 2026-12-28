@@ -14,7 +14,7 @@ export function LeadAlerts({ leads }: { leads: Lead[] | null }) {
   const boxes = [
     { id: 'urgent', label: 'Urgent leads', n: count('urgent'), color: 'bg-red-600' },
     ...(overdue ? [{ id: 'overdue', label: 'Overdue, not called', n: overdue, color: 'bg-red-900' }] : []),
-    { id: 'latest', label: 'Latest leads', n: (leads ?? []).filter((l) => isLatest(l, now)).length, color: 'bg-green-700' },
+    { id: 'latest', label: 'New leads', n: (leads ?? []).filter((l) => isLatest(l, now)).length, color: 'bg-green-700' },
   ];
   return (
     <section aria-label="Leads to call" className={cn('grid grid-cols-2 gap-2 lg:gap-3', boxes.length === 3 && 'sm:grid-cols-3')}>
