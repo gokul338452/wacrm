@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { LatestLeads } from '@/components/leads/latest-leads';
+import { LeadAlerts } from '@/components/leads/lead-alerts';
 import { LeadDialog } from '@/components/leads/lead-dialog';
 import { RecentActivity, seeAll } from '@/components/leads/recent-activity';
-import { UrgentLeads } from '@/components/leads/urgent-leads';
 import { TodayCard } from '@/components/leads/today-card';
 import { Ring, percent } from '@/components/ui/ring';
 import { useAuth } from '@/hooks/use-auth';
@@ -47,9 +46,6 @@ export function LeadsOverview() {
       <h1 className="truncate text-xl font-bold tracking-tight md:text-2xl">{profileLoading ? 'Hi' : greetingFor(profile?.full_name)}</h1>
       {failed && !leads && <button className="min-h-11 text-sm text-destructive underline" onClick={() => void reload()}>Could not load leads. Try again</button>}
 
-      <UrgentLeads leads={leads} onOpen={setOpenId} />
-      {(leads || !failed) && <LatestLeads leads={leads} onOpen={setOpenId} />}
-
       <section aria-label="Leads" className={cn(box, 'p-3')}>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
           <Link href="/leads" className={tile}>
@@ -71,6 +67,8 @@ export function LeadsOverview() {
           ))}
         </div>
       </section>
+
+      {(leads || !failed) && <LeadAlerts leads={leads} />}
 
       <RecentActivity leads={leads} onOpen={setOpenId}
         followed={{ today: followed.filter((l) => istDay(l.last_followup_at!) === istDay()).length, total: followed.length }} />

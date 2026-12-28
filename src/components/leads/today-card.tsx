@@ -8,6 +8,7 @@ import { AttendanceMarker, TeamTodayList, clock, myDay } from '@/components/team
 import { Ring, percent } from '@/components/ui/ring';
 import { useAuth } from '@/hooks/use-auth';
 import type { Named } from '@/hooks/use-leads';
+import { useNow } from '@/hooks/use-now';
 import { useTeamDays } from '@/hooks/use-team-days';
 import { dueOf, followupProgress, type Lead } from '@/lib/leads/leads';
 import { memberDays } from '@/lib/team/days';
@@ -22,8 +23,9 @@ export function TodayCard({ leads, staff, isAdmin, onOpen }: { leads: Lead[] | n
   const { data, failed, reload } = useTeamDays();
   const [picked, setPicked] = useState<Part | null>(null);
 
-  const { overdue, today, done } = followupProgress(leads ?? []);
-  const due = (leads ?? []).filter((l) => !l.deleted_at && ['overdue', 'today'].includes(dueOf(l) ?? '')).sort((a, b) => a.next_followup!.localeCompare(b.next_followup!));
+  const now = useNow();
+  const { overdue, urgent, today, done } = followupProgress(leads ?? [], now);
+  const due = (leads ?? []).filter((l) => ['overdue', 'urgent', 'today'].includes(dueOf(l, now) ?? '')).sort((a, b) => a.next_followup!.localeCompare(b.next_followup!));
   const all = done + due.length;
 
   const team = data && isAdmin ? memberDays(data.attendance, data.usage, staff, data.today).filter((r) => r.day === data.today) : null;
@@ -49,7 +51,7 @@ export function TodayCard({ leads, staff, isAdmin, onOpen }: { leads: Lead[] | n
     : isAdmin ? (expected.length ? `${present} of ${expected.length} staff signed in` : 'No staff to sign in yet')
     : !signedIn ? 'Not signed in yet'
     : signedIn.sign_out_at ? `${clock(signedIn.sign_in_at)} to ${clock(signedIn.sign_out_at)}` : `Signed in at ${clock(signedIn.sign_in_at)}`;
-  const followLine = !leads ? 'Loading' : !all ? 'Nothing due' : `${done} done, ${today} due today, ${overdue} overdue`;
+  const followLine = !leads ? 'Loading' : !all ? 'Nothing due' : `${done} done, ${today} later today, ${urgent} urgent, ${overdue} overdue`;
 
   return (
     <section aria-label="Today" className="overflow-hidden rounded-xl border border-border bg-card">

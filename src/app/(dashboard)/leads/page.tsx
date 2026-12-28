@@ -11,11 +11,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useLeads } from '@/hooks/use-leads';
+import { useNow } from '@/hooks/use-now';
 import { canAddLead } from '@/lib/leads/permissions';
-import { STAGES, STATUSES, isLatest, matchesSearch, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
+import { STAGES, STATUSES, dueOf, isLatest, matchesSearch, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
 import { cn } from '@/lib/utils';
 
 const PAGE = 50;
+// Groups that go by time instead of status. The dashboard boxes open these.
+const GROUPS = [
+  { id: 'urgent', label: 'Urgent', on: 'border-red-600 bg-red-600 text-white' },
+  { id: 'overdue', label: 'Overdue', on: 'border-red-900 bg-red-900 text-white' },
+  { id: 'latest', label: 'Latest', on: 'border-green-700 bg-green-700 text-white' },
+];
+const isGroup = (id: string) => GROUPS.some((g) => g.id === id);
 
 function Leads() {
   const params = useSearchParams();
@@ -32,15 +40,17 @@ function Leads() {
   const [adding, setAdding] = useState(false);
 
   const found = useMemo(() => (leads ?? []).filter((l) => !!l.deleted_at === trash && matchesSearch(l, q)), [leads, q, trash]);
-  const shown = found.filter((l) => (!status || (status === 'latest' ? isLatest(l) : l.status === status)) && (!stage || (stage === 'none' ? !stageOf(l) : stageOf(l) === stage)));
+  const now = useNow();
+  const inGroup = (l: Lead, id: string) => (id === 'latest' ? isLatest(l, now) : dueOf(l, now) === id);
+  const shown = found.filter((l) => (!status || (isGroup(status) ? inGroup(l, status) : l.status === status)) && (!stage || (stage === 'none' ? !stageOf(l) : stageOf(l) === stage)));
   const owner = (l: Lead) => staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned';
   const reason = (l: Lead) => reasons.find((r) => r.id === l.lost_reason_id)?.name;
   const open = leads?.find((l) => l.id === openId);
-  const stages = status && status !== 'latest' ? stagesFor(status as LeadStatus) : Object.entries(STAGES).map(([id, s]) => ({ id, label: s.label }));
+  const stages = status && !isGroup(status) ? stagesFor(status as LeadStatus) : Object.entries(STAGES).map(([id, s]) => ({ id, label: s.label }));
 
-  const pill = (id: string, label: string, n: number) => (
+  const pill = (id: string, label: string, n: number, on = 'border-primary bg-primary text-primary-foreground') => (
     <button key={id} type="button" aria-pressed={status === id} onClick={() => { setStatus(id); setStage(''); setLimit(PAGE); }}
-      className={cn('min-h-11 shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium md:min-h-0 md:px-3', status === id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground')}>{label} {n}</button>
+      className={cn('min-h-11 shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium md:min-h-0 md:px-3', status === id ? on : 'border-border bg-card text-muted-foreground')}>{label} {n}</button>
   );
 
   return (
@@ -61,7 +71,7 @@ function Leads() {
       </div>
       {leads && (
         <div className="flex shrink-0 gap-2 overflow-x-auto pb-1">
-          {!trash && pill('latest', 'Latest', found.filter((l) => isLatest(l)).length)}
+          {!trash && GROUPS.map((g) => pill(g.id, g.label, found.filter((l) => inGroup(l, g.id)).length, g.on))}
           {pill('', 'All', found.length)}
           {STATUSES.map((s) => pill(s.id, s.label, found.filter((l) => l.status === s.id).length))}
         </div>

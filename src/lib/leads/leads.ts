@@ -97,19 +97,24 @@ export function followupForStage(stage: string, now = new Date()): string | null
   return istMoment(addDays(today, s.days ?? 1), '10:00');
 }
 
-export type Due = 'overdue' | 'today' | 'upcoming' | 'none';
-export function dueOf(l: Pick<Lead, 'status' | 'next_followup' | 'disabled'>, now = new Date()): Due | null {
-  if (!isOpen(l) || l.disabled) return null;
-  if (!l.next_followup) return 'none';
-  const day = istDay(l.next_followup);
-  const today = istDay(now);
-  return day < today ? 'overdue' : day === today ? 'today' : 'upcoming';
-}
-
-/** A note that starts with these words marks an open lead as urgent. Deleting them ends it. */
+/** A note that starts with these words makes a lead urgent from the start of its follow-up day. */
 export const URGENT_MARK = 'URGENT FOLLOW-UP';
-export const isUrgent = (l: Pick<Lead, 'status' | 'disabled' | 'deleted_at' | 'note'>): boolean =>
-  isOpen(l) && !l.disabled && !l.deleted_at && !!l.note?.trimStart().toUpperCase().startsWith(URGENT_MARK);
+/** Urgent from the follow-up time. Overdue if nobody has called this many minutes later. */
+export const URGENT_MINUTES = 60;
+export type Due = 'overdue' | 'urgent' | 'today' | 'upcoming' | 'called' | 'none';
+/** Where an open lead stands against the live time. `called` was followed up after its time and needs a new date. */
+export function dueOf(l: Pick<Lead, 'status' | 'next_followup' | 'disabled' | 'deleted_at' | 'last_followup_at' | 'note'>, now = new Date()): Due | null {
+  if (!isOpen(l) || l.disabled || l.deleted_at) return null;
+  if (!l.next_followup) return 'none';
+  const at = Date.parse(l.next_followup);
+  const late = now.getTime() - at;
+  if (late >= 0) {
+    if (l.last_followup_at && Date.parse(l.last_followup_at) >= at) return 'called';
+    return late >= URGENT_MINUTES * 60_000 ? 'overdue' : 'urgent';
+  }
+  if (istDay(at) !== istDay(now)) return 'upcoming';
+  return l.note?.trimStart().toUpperCase().startsWith(URGENT_MARK) ? 'urgent' : 'today';
+}
 
 export const LATEST_DAYS = 7;
 /** Added in the last seven India days, today included, and still to be followed up. */
@@ -117,12 +122,12 @@ export const isLatest = (l: Pick<Lead, 'status' | 'disabled' | 'deleted_at' | 'c
   isOpen(l) && !l.disabled && !l.deleted_at && istDay(l.created_at) > addDays(istDay(now), -LATEST_DAYS);
 
 /** Today's follow-ups. Done is a lead followed up today that is no longer waiting, so none counts twice. */
-export function followupProgress(leads: Lead[], now = new Date()): { overdue: number; today: number; done: number } {
-  const n = { overdue: 0, today: 0, done: 0 };
+export function followupProgress(leads: Lead[], now = new Date()): { overdue: number; urgent: number; today: number; done: number } {
+  const n = { overdue: 0, urgent: 0, today: 0, done: 0 };
   for (const l of leads) {
     if (l.deleted_at) continue;
     const due = dueOf(l, now);
-    if (due === 'overdue' || due === 'today') n[due]++;
+    if (due === 'overdue' || due === 'urgent' || due === 'today') n[due]++;
     else if (l.last_followup_at && istDay(l.last_followup_at) === istDay(now)) n.done++;
   }
   return n;

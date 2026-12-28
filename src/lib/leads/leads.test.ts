@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, istDay, istMoment } from '@/lib/ist';
-import { isUrgent, STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, matchesSearch, moveTo, stagesFor, type Lead } from './leads';
+import { STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, matchesSearch, moveTo, stagesFor, type Lead } from './leads';
 
 const at = (day: string, time: string) => new Date(istMoment(day, time));
 const now = at('2026-12-25', '15:00');
@@ -12,13 +12,27 @@ describe('leads', () => {
     expect(cleanPhone('12345')).toBeNull();
     expect(dialNumber('9876543210')).toBe('919876543210');
   });
-  it('sorts follow-ups by due day', () => {
-    const l = (d: Date | null, status = 'follow_up' as const) => ({ status, disabled: false, next_followup: d && d.toISOString() });
-    expect(dueOf(l(at('2026-12-24', '23:59')), now)).toBe('overdue');
-    expect(dueOf(l(at('2026-12-25', '00:00')), now)).toBe('today');
-    expect(dueOf(l(at('2026-12-26', '00:00')), now)).toBe('upcoming');
-    expect(dueOf(l(null), now)).toBe('none');
-    expect(dueOf({ ...l(null), status: 'admission_done' }, now)).toBeNull();
+  it('sorts follow-ups against the live time', () => {
+    const l = (day: string, time: string, p: Partial<Lead> = {}) => dueOf(lead({ status: 'follow_up', next_followup: istMoment(day, time), ...p }), now);
+    expect(l('2026-12-24', '23:59')).toBe('overdue');
+    expect(l('2026-12-25', '14:00')).toBe('overdue');
+    expect(l('2026-12-25', '14:01')).toBe('urgent');
+    expect(l('2026-12-25', '15:00')).toBe('urgent');
+    expect(l('2026-12-25', '15:01')).toBe('today');
+    expect(l('2026-12-26', '00:00')).toBe('upcoming');
+    expect(dueOf(lead({}), now)).toBe('none');
+    for (const p of [{ status: 'admission_done' as const }, { disabled: true }, { deleted_at: now.toISOString() }]) expect(l('2026-12-25', '10:00', p)).toBeNull();
+  });
+  it('stops marking a lead once it is called after its time', () => {
+    const l = (last: string) => dueOf(lead({ next_followup: istMoment('2026-12-25', '10:00'), last_followup_at: istMoment('2026-12-25', last) }), now);
+    expect(l('10:05')).toBe('called');
+    expect(l('09:00')).toBe('overdue');
+  });
+  it('treats a lead marked urgent as urgent all day, then overdue', () => {
+    const l = (day: string, time: string) => dueOf(lead({ note: 'URGENT FOLLOW-UP: call today.', next_followup: istMoment(day, time) }), now);
+    expect(l('2026-12-25', '18:00')).toBe('urgent');
+    expect(l('2026-12-25', '10:00')).toBe('overdue');
+    expect(l('2026-12-27', '10:00')).toBe('upcoming');
   });
   it('keeps open leads from the last seven India days as latest', () => {
     const on = (d: string, time: string, p: Partial<Lead> = {}) => isLatest(lead({ created_at: istMoment(d, time), ...p }), now);
@@ -38,8 +52,8 @@ describe('leads', () => {
       lead({ status: 'admission_done', last_followup_at: today }),
       lead({ last_followup_at: istMoment('2026-12-24', '10:00') }),
       lead({ last_followup_at: today, deleted_at: today }),
-    ], now)).toEqual({ overdue: 1, today: 1, done: 2 });
-    expect(followupProgress([], now)).toEqual({ overdue: 0, today: 0, done: 0 });
+    ], now)).toEqual({ overdue: 1, urgent: 0, today: 1, done: 2 });
+    expect(followupProgress([], now)).toEqual({ overdue: 0, urgent: 0, today: 0, done: 0 });
   });
   it('suggests a follow-up from the stage', () => {
     expect(followupForStage('deciding', now)).toBe(istMoment('2026-12-28', '10:00'));
@@ -81,20 +95,6 @@ describe('leads', () => {
   it('describes history in plain words', () => {
     expect(describeActivity({ action: 'stage_changed', details: { from: 'processing', to: 'converted' } })).toBe('Stage: Processing to Converted');
     expect(describeActivity({ action: 'admission_recorded', details: { to: 'Asha' } })).toBe('Admission taken by Asha');
-  });
-});
-
-describe('urgent leads', () => {
-  const lead = { status: 'follow_up' as const, disabled: false, deleted_at: null, note: 'URGENT FOLLOW-UP: call today.' };
-  it('are open leads whose note starts with the mark', () => {
-    expect(isUrgent(lead)).toBe(true);
-    expect(isUrgent({ ...lead, note: 'Call today' })).toBe(false);
-    expect(isUrgent({ ...lead, note: null })).toBe(false);
-  });
-  it('stop being urgent once closed, disabled or in Trash', () => {
-    expect(isUrgent({ ...lead, status: 'admission_done' })).toBe(false);
-    expect(isUrgent({ ...lead, disabled: true })).toBe(false);
-    expect(isUrgent({ ...lead, deleted_at: '2026-12-28' })).toBe(false);
   });
 });
 

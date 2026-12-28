@@ -40,7 +40,7 @@ export function RecentActivity({ leads, followed, onOpen }: {
     <section aria-label="Recent activity" className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex items-center justify-between gap-2 px-4 pt-2 md:pt-3"><h2 className="text-sm font-semibold">Recent activity</h2><Link href="/activity" className={seeAll}>View all</Link></div>
       <div className="grid grid-cols-2 gap-2 px-4 pt-1 pb-2 md:flex md:pt-2">
-        <Chip label="Leads with a note, call, WhatsApp, follow-up date, status or stage update"><span>Followed up</span><span><b className="text-foreground tabular-nums">{leads ? followed.today : '…'}</b> today, {leads ? followed.total : '…'} total</span></Chip>
+        <Chip label="Leads with a note, call, WhatsApp, status or stage update"><span>Followed up</span><span><b className="text-foreground tabular-nums">{leads ? followed.today : '…'}</b> today, {leads ? followed.total : '…'} total</span></Chip>
         <Chip label="Leads moved to another status or stage. Counted from 25 Dec 2026"><span>Status or stage changed</span><span><b className="text-foreground tabular-nums">{changes?.today ?? '…'}</b> today, {changes?.total ?? '…'} total</span></Chip>
       </div>
       {failed && !rows && <button className="min-h-11 px-4 text-sm text-destructive underline" onClick={() => void load()}>Could not load activity. Try again</button>}
