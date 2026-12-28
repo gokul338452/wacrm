@@ -4,7 +4,7 @@ import { MessageCircle, Phone } from 'lucide-react';
 import { MoreButton, useExpand } from '@/components/ui/expandable';
 import { cn } from '@/lib/utils';
 import { logContact } from '@/hooks/use-leads';
-import { STAGES, dialNumber, dueOf, formatDate, stageOf, statusOf, type Lead } from '@/lib/leads/leads';
+import { isUrgent, STAGES, dialNumber, dueOf, formatDate, stageOf, statusOf, type Lead } from '@/lib/leads/leads';
 
 /** Tap the card for the lead, More for text that does not fit. `flat` is for a list inside another card, `added` shows the date it came in. */
 export function LeadCard({ lead, onOpen, owner, reason, flat, added }: {
@@ -28,6 +28,7 @@ export function LeadCard({ lead, onOpen, owner, reason, flat, added }: {
         <span data-clamp className={cn('block text-xs text-muted-foreground', cut)}>{about}</span>
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-foreground"><i className={cn('size-1.5 rounded-full', s.dot)} />{s.label}</span>
+          {isUrgent(lead) && <span className="rounded-full bg-red-600 px-2 py-0.5 font-semibold text-white">Urgent</span>}
           {stage && <span data-clamp className={cn('max-w-full rounded-full bg-primary/10 px-2 py-0.5 text-primary', cut)}>{stage}</span>}
           {added && <span className="text-foreground">Added {formatDate(lead.created_at)}</span>}
           {due && due !== 'none' && <span className={cn('rounded-full px-2 py-0.5', due === 'overdue' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground')}>{due === 'overdue' ? 'Overdue ' : due === 'today' ? 'Today ' : ''}{formatDate(lead.next_followup)}</span>}

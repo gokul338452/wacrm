@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, istDay, istMoment } from '@/lib/ist';
-import { STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, moveTo, nextFreeDay, stagesFor, type Lead } from './leads';
+import { isUrgent, STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, moveTo, nextFreeDay, stagesFor, type Lead } from './leads';
 
 const at = (day: string, time: string) => new Date(istMoment(day, time));
 const now = at('2026-12-25', '15:00');
@@ -84,5 +84,19 @@ describe('leads', () => {
   it('describes history in plain words', () => {
     expect(describeActivity({ action: 'stage_changed', details: { from: 'processing', to: 'converted' } })).toBe('Stage: Processing to Converted');
     expect(describeActivity({ action: 'admission_recorded', details: { to: 'Asha' } })).toBe('Admission taken by Asha');
+  });
+});
+
+describe('urgent leads', () => {
+  const lead = { status: 'follow_up' as const, disabled: false, deleted_at: null, note: 'URGENT FOLLOW-UP: call today.' };
+  it('are open leads whose note starts with the mark', () => {
+    expect(isUrgent(lead)).toBe(true);
+    expect(isUrgent({ ...lead, note: 'Call today' })).toBe(false);
+    expect(isUrgent({ ...lead, note: null })).toBe(false);
+  });
+  it('stop being urgent once closed, disabled or in Trash', () => {
+    expect(isUrgent({ ...lead, status: 'admission_done' })).toBe(false);
+    expect(isUrgent({ ...lead, disabled: true })).toBe(false);
+    expect(isUrgent({ ...lead, deleted_at: '2026-12-28' })).toBe(false);
   });
 });

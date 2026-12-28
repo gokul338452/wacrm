@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { LeadCard } from '@/components/leads/lead-card';
 import { LeadDialog } from '@/components/leads/lead-dialog';
 import { useLeads } from '@/hooks/use-leads';
-import { dueOf, type Due } from '@/lib/leads/leads';
+import { dueOf, isUrgent, type Due } from '@/lib/leads/leads';
 import { cn } from '@/lib/utils';
 
 const TABS: { id: Due; label: string }[] = [
@@ -19,7 +19,7 @@ export default function FollowUpsPage() {
   const groups = useMemo(() => {
     const g: Record<Due, NonNullable<typeof leads>> = { overdue: [], today: [], upcoming: [], none: [] };
     for (const l of leads ?? []) { const d = l.deleted_at ? null : dueOf(l); if (d) g[d].push(l); }
-    for (const d of ['overdue', 'today', 'upcoming'] as const) g[d].sort((a, b) => a.next_followup!.localeCompare(b.next_followup!));
+    for (const d of ['overdue', 'today', 'upcoming'] as const) g[d].sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a)) || a.next_followup!.localeCompare(b.next_followup!));
     return g;
   }, [leads]);
   const tab = picked ?? (groups.overdue.length ? 'overdue' : 'today');

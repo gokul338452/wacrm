@@ -113,6 +113,11 @@ export function dueOf(l: Pick<Lead, 'status' | 'next_followup' | 'disabled'>, no
   return day < today ? 'overdue' : day === today ? 'today' : 'upcoming';
 }
 
+/** A note that starts with these words marks an open lead as urgent. Deleting them ends it. */
+export const URGENT_MARK = 'URGENT FOLLOW-UP';
+export const isUrgent = (l: Pick<Lead, 'status' | 'disabled' | 'deleted_at' | 'note'>): boolean =>
+  isOpen(l) && !l.disabled && !l.deleted_at && !!l.note?.trimStart().toUpperCase().startsWith(URGENT_MARK);
+
 export const LATEST_DAYS = 7;
 /** Added in the last seven India days, today included, and still to be followed up. */
 export const isLatest = (l: Pick<Lead, 'status' | 'disabled' | 'deleted_at' | 'created_at'>, now = new Date()): boolean =>
