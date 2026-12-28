@@ -24,7 +24,9 @@ function Leads() {
   const [status, setStatus] = useState(params.get('status') ?? '');
   const [stage, setStage] = useState(params.get('stage') ?? '');
   const [q, setQ] = useState('');
-  const [trash, setTrash] = useState(false);
+  // Trash opens from Settings, for admins only.
+  const [leftTrash, setLeftTrash] = useState(false);
+  const trash = isAdmin && !leftTrash && params.get('view') === 'trash';
   const [limit, setLimit] = useState(PAGE);
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -36,7 +38,7 @@ function Leads() {
       !!l.deleted_at === trash && (!t || [l.name, l.course, l.university, l.location, l.email].some((x) => x?.toLowerCase().includes(t)) || (digits.length > 2 && (l.phone + ' ' + (l.phone2 ?? '')).replace(/[^\d ]/g, '').includes(digits))));
   }, [leads, q, trash]);
   const shown = found.filter((l) => (!status || (status === 'latest' ? isLatest(l) : l.status === status)) && (!stage || (stage === 'none' ? !stageOf(l) : stageOf(l) === stage)));
-  const owner = (l: Lead) => (isAdmin ? staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned' : undefined);
+  const owner = (l: Lead) => staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned';
   const reason = (l: Lead) => reasons.find((r) => r.id === l.lost_reason_id)?.name;
   const open = leads?.find((l) => l.id === openId);
   const stages = status && status !== 'latest' ? stagesFor(status as LeadStatus) : Object.entries(STAGES).map(([id, s]) => ({ id, label: s.label }));
@@ -49,8 +51,8 @@ function Leads() {
   return (
     <div className="mx-auto flex h-full w-full max-w-7xl flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-2xl font-bold tracking-tight">{trash ? 'Trash' : isAdmin ? 'Leads' : 'My leads'}</h1>
-        {isAdmin && <Button className="max-md:h-11" variant="outline" size="lg" onClick={() => { setTrash(!trash); if (status === 'latest') setStatus(''); }}>{trash ? 'Back to leads' : 'Trash'}</Button>}
+        <h1 className="mr-auto text-2xl font-bold tracking-tight">{trash ? 'Trash' : 'Leads'}</h1>
+        {trash && <Button className="max-md:h-11" variant="outline" size="lg" onClick={() => setLeftTrash(true)}>Back to leads</Button>}
         {canAddLead(accountRole) && <Button className="max-md:h-11" size="lg" onClick={() => setAdding(true)}><Plus /> New lead</Button>}
       </div>
       <div className="flex shrink-0 gap-2">

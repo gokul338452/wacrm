@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronRight, Loader2, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { createClient } from '@/lib/supabase/client';
@@ -283,6 +284,13 @@ export function SettingsOverview({
             </button>
           );
         })}
+        {canManageMembers && (
+          <Link href="/leads?view=trash" className="group flex items-start gap-3.5 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary-soft-2 hover:bg-card-2">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><Trash2 className="size-4" /></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-foreground">Trash</span><span className="mt-0.5 block text-xs text-muted-foreground">Restore or delete leads</span></span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        )}
       </div>
     </section>
   );

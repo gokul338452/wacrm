@@ -71,7 +71,7 @@ function LeadBoard() {
   const live = useMemo(() => (leads ?? []).filter((l) => !l.deleted_at).map((l) => ({ ...l, ...moved[l.id] })), [leads, moved]);
   const t = q.trim().toLowerCase();
   const columns = boardColumns(live.filter((l) => (!status || l.status === status) && (!t || [l.name, l.phone, l.course, l.university].some((x) => x?.toLowerCase().includes(t)))));
-  const owner = (l: Lead) => (isAdmin ? staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned' : undefined);
+  const owner = (l: Lead) => staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned';
 
   const move: Move = async (lead, column) => {
     if (columnOf(lead) === column) return;

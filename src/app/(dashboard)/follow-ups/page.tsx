@@ -35,7 +35,7 @@ export default function FollowUpsPage() {
       {failed && !leads ? <button className="text-sm text-destructive underline" onClick={() => void reload()}>Could not load follow-ups. Try again</button>
         : !leads ? <p className="text-sm text-muted-foreground">Loading</p>
         : !groups[tab].length ? <p className="py-10 text-center text-sm text-muted-foreground">Nothing here.</p>
-        : <div className="grid gap-2 xl:grid-cols-2">{groups[tab].slice(0, limit).map((l) => <LeadCard key={l.id} lead={l} reason={reasons.find((r) => r.id === l.lost_reason_id)?.name} owner={isAdmin ? staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? undefined : undefined} onOpen={() => setOpenId(l.id)} />)}</div>}
+        : <div className="grid gap-2 xl:grid-cols-2">{groups[tab].slice(0, limit).map((l) => <LeadCard key={l.id} lead={l} reason={reasons.find((r) => r.id === l.lost_reason_id)?.name} owner={staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned'} onOpen={() => setOpenId(l.id)} />)}</div>}
       {groups[tab].length > limit && <button className="mt-3 min-h-11 text-sm text-primary underline" onClick={() => setLimit(limit + 50)}>Show more ({groups[tab].length - limit})</button>}
       </div>
       {open && <LeadDialog key={open.id} lead={open} leads={leads!} onClose={() => setOpenId(null)} onSaved={reload} sources={sources} reasons={reasons} staff={staff} isAdmin={isAdmin} />}

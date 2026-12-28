@@ -14,7 +14,7 @@ import { updateText, updatesFor } from '@/lib/leads/updates';
 
 /** Draft messages only. Nothing here sends: a person copies the text or opens WhatsApp Web and presses send there. */
 export default function UpdatesPage() {
-  const { leads, failed, reload, staff, isAdmin } = useLeads();
+  const { leads, failed, reload, staff } = useLeads();
   const today = istDay();
   const [day, setDay] = useState(today);
   const groups = updatesFor(leads ?? [], day);
@@ -31,7 +31,7 @@ export default function UpdatesPage() {
         {leads && !groups.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads need an update.</p>}
         {groups.map((g) => (
           <section key={g.assignee ?? 'none'} className="space-y-2">
-            <h2 className="text-sm font-semibold">{isAdmin ? nameOf(g.assignee) : 'Your drafts'} <span className="font-normal text-muted-foreground">{g.leads.length} of {g.total}</span></h2>
+            <h2 className="text-sm font-semibold">{nameOf(g.assignee)} <span className="font-normal text-muted-foreground">{g.leads.length} of {g.total}</span></h2>
             <ul className="grid gap-3 xl:grid-cols-2">{g.leads.map((l) => {
               const text = updateText(l);
               return (
