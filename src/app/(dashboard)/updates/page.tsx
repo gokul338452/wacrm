@@ -9,8 +9,8 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { logContact, useLeads } from '@/hooks/use-leads';
 import { copyText } from '@/lib/copy-text';
 import { addDays, formatDay, istDay } from '@/lib/ist';
-import { DAILY_LIMIT, dialNumber, statusOf } from '@/lib/leads/leads';
-import { updateText, updatesFor } from '@/lib/leads/updates';
+import { dialNumber, statusOf } from '@/lib/leads/leads';
+import { DAILY_DRAFTS, updateText, updatesFor } from '@/lib/leads/updates';
 
 /** Draft messages only. Nothing here sends: a person copies the text or opens WhatsApp Web and presses send there. */
 export default function UpdatesPage() {
@@ -22,7 +22,7 @@ export default function UpdatesPage() {
   return (
     <div className="mx-auto flex h-full w-full max-w-7xl flex-col gap-3">
       <div className="shrink-0"><h1 className="text-2xl font-bold tracking-tight">Daily updates</h1>
-        <p className="mt-1 text-sm text-muted-foreground">University update drafts for leads who did not pick up or are not interested, up to {DAILY_LIMIT} a day per person. Nothing is sent from here.</p></div>
+        <p className="mt-1 text-sm text-muted-foreground">University update drafts for leads who did not pick up or are not interested, up to {DAILY_DRAFTS} a day per person. Nothing is sent from here.</p></div>
       <Pick aria-label="Day" className="w-52 shrink-0" value={day} onChange={(e) => setDay(e.target.value)}>
         {Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d, i) => <option key={d} value={d}>{i === 0 ? `Today, ${formatDay(d)}` : i === 1 ? `Tomorrow, ${formatDay(d)}` : formatDay(d)}</option>)}
       </Pick>

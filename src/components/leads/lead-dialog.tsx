@@ -10,9 +10,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/use-auth';
 import { callLeads, logContact, type Named } from '@/hooks/use-leads';
 import { createClient } from '@/lib/supabase/client';
-import { DAILY_LIMIT, STATUSES, cleanPhone, dayCounts, dialNumber, followupForStage, formatDate, isOpen, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
+import { STATUSES, cleanPhone, dayCounts, dialNumber, followupForStage, formatDate, isOpen, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
 import { canDeleteLeadForever, canRestoreLead, canTrashLead } from '@/lib/leads/permissions';
-import { istDay } from '@/lib/ist';
 import { Field, Pick } from './fields';
 import { FollowUpPicker } from './follow-up-picker';
 import { HoldButton } from './hold-button';
@@ -31,17 +30,11 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
   const [error, setError] = useState('');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [overLimit, setOverLimit] = useState(false);
   const [contacts, setContacts] = useState(0);
 
   const changed = EDITABLE.filter((k) => (d[k] ?? '') !== (base[k] ?? ''));
   const set = (patch: Partial<Lead>) => { setError(''); setD((p) => ({ ...p, ...patch })); };
   const counts = dayCounts(leads, d.assigned_to, lead.id);
-  // The same test as the database: a new day, a new owner, or a closed lead opened again.
-  const day = d.next_followup ? istDay(d.next_followup) : '';
-  const needsSlot = !!day && day >= istDay() && isOpen(d) && !lead.disabled && !lead.deleted_at
-    && (day !== (base.next_followup ? istDay(base.next_followup) : '') || (d.assigned_to || null) !== (base.assigned_to || null) || !isOpen(base));
-  const full = needsSlot && (counts[day] ?? 0) >= DAILY_LIMIT;
   const contacted = (kind: 'call' | 'whatsapp') => { logContact(lead.id, kind); window.setTimeout(() => setContacts((n) => n + 1), 1500); };
   const close = () => (changed.length ? setAsking(true) : onClose());
 
@@ -79,8 +72,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
     // A lead marked Not Interested saves without any other detail.
     if (d.status !== 'not_interested' && (!d.course?.trim() || !d.university?.trim()) && changed.some((k) => k === 'course' || k === 'university'))
       return setError('Course and university are required.');
-    if (full && !overLimit) return setError('That day already has 5 follow-ups. Choose another day' + (isAdmin ? ', or press Schedule anyway.' : '.'));
-    if (full) patch.followup_override = true;
+    if (d.next_followup && isOpen(d)) patch.followup_override = true;
     void write(patch, 'Lead saved');
   };
   const text = (k: 'name' | 'phone' | 'phone2' | 'email' | 'course' | 'university' | 'location', label: string, extra?: object) => (
@@ -118,7 +110,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
             <Field label="Stage">
               <Pick value={stageOf(d) ?? ''} onChange={(e) => {
                 if (e.target.value === 'converted') return set({ status: 'admission_done', stage: 'converted', lost_reason_id: null });
-                const next = followupForStage(e.target.value, new Date(), counts);
+                const next = followupForStage(e.target.value, new Date());
                 set({ stage: e.target.value || null, ...(next ? { next_followup: next } : {}) });
               }}>
                 {d.status !== 'admission_done' && <option value="">Set stage</option>}
@@ -144,8 +136,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
               </Pick>
             </Field>
           )}
-          {isOpen(d) && <FollowUpPicker value={d.next_followup} onChange={(next_followup) => { setOverLimit(false); set({ next_followup }); }}
-            counts={counts} full={full} allowed={overLimit} onAllow={() => { setError(''); setOverLimit(true); }} isAdmin={isAdmin} />}
+          {isOpen(d) && <FollowUpPicker value={d.next_followup} onChange={(next_followup) => set({ next_followup })} counts={counts} />}
           {text('phone', isAdmin ? 'Phone' : 'Phone (admin can change)', { type: 'tel', readOnly: !isAdmin })}
           {text('phone2', 'Second phone', { type: 'tel' })}
           {text('course', 'Course')}
@@ -161,7 +152,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
           )}
           {isAdmin && (
             <Field label="Assign to">
-              <Pick value={d.assigned_to ?? ''} onChange={(e) => { setOverLimit(false); set({ assigned_to: e.target.value || null }); }}>
+              <Pick value={d.assigned_to ?? ''} onChange={(e) => set({ assigned_to: e.target.value || null })}>
                 <option value="">{lead.old_assignee ? `Unassigned (old CRM: ${lead.old_assignee})` : 'Unassigned'}</option>
                 {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </Pick>

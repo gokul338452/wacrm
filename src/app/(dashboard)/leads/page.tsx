@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useLeads } from '@/hooks/use-leads';
 import { canAddLead } from '@/lib/leads/permissions';
-import { STAGES, STATUSES, isLatest, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
+import { STAGES, STATUSES, isLatest, matchesSearch, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
 import { cn } from '@/lib/utils';
 
 const PAGE = 50;
@@ -31,12 +31,7 @@ function Leads() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
-  const found = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    const digits = t.replace(/\D/g, '');
-    return (leads ?? []).filter((l) =>
-      !!l.deleted_at === trash && (!t || [l.name, l.course, l.university, l.location, l.email].some((x) => x?.toLowerCase().includes(t)) || (digits.length > 2 && (l.phone + ' ' + (l.phone2 ?? '')).replace(/[^\d ]/g, '').includes(digits))));
-  }, [leads, q, trash]);
+  const found = useMemo(() => (leads ?? []).filter((l) => !!l.deleted_at === trash && matchesSearch(l, q)), [leads, q, trash]);
   const shown = found.filter((l) => (!status || (status === 'latest' ? isLatest(l) : l.status === status)) && (!stage || (stage === 'none' ? !stageOf(l) : stageOf(l) === stage)));
   const owner = (l: Lead) => staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned';
   const reason = (l: Lead) => reasons.find((r) => r.id === l.lost_reason_id)?.name;

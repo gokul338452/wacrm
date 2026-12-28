@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { useAuth } from '@/hooks/use-auth';
 import { useLeads } from '@/hooks/use-leads';
 import { createClient } from '@/lib/supabase/client';
-import { STAGES, STATUSES, boardColumns, moveTo, stageOf, statusOf, type BoardColumn, type Lead } from '@/lib/leads/leads';
+import { matchesSearch, STAGES, STATUSES, boardColumns, moveTo, stageOf, statusOf, type BoardColumn, type Lead } from '@/lib/leads/leads';
 import { cn } from '@/lib/utils';
 
 const PAGE = 30;
@@ -69,8 +69,7 @@ function LeadBoard() {
   const [moved, setMoved] = useState<Record<string, Partial<Lead>>>({});
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }));
   const live = useMemo(() => (leads ?? []).filter((l) => !l.deleted_at).map((l) => ({ ...l, ...moved[l.id] })), [leads, moved]);
-  const t = q.trim().toLowerCase();
-  const columns = boardColumns(live.filter((l) => (!status || l.status === status) && (!t || [l.name, l.phone, l.course, l.university].some((x) => x?.toLowerCase().includes(t)))));
+  const columns = boardColumns(live.filter((l) => (!status || l.status === status) && matchesSearch(l, q)));
   const owner = (l: Lead) => staff.find((s) => s.id === l.assigned_to)?.name ?? l.old_assignee ?? 'Unassigned';
 
   const move: Move = async (lead, column) => {
@@ -78,7 +77,7 @@ function LeadBoard() {
     const patch = moveTo(column, lead);
     if (!patch) return void toast.error('Choose a stage for this lead.');
     setMoved((m) => ({ ...m, [lead.id]: patch }));
-    const { data, error } = await createClient().from('leads').update(patch).eq('id', lead.id).select('id');
+    const { data, error } = await createClient().from('leads').update({ ...patch, followup_override: true }).eq('id', lead.id).select('id');
     if (error || !data?.length) toast.error(error?.hint === 'FOLLOWUP_LIMIT' ? error.message : 'Could not move the lead. Please try again.');
     else toast.success(`${lead.name || lead.phone} moved to ${column === 'none' ? 'No stage yet' : column === 'not_interested' ? 'Not Interested' : STAGES[column].label}`);
     await reload();

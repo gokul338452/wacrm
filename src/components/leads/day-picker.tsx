@@ -5,7 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { addDays, formatDay, istDay, monthLabel } from '@/lib/ist';
-import { DAILY_LIMIT, type DayCounts } from '@/lib/leads/leads';
+import type { DayCounts } from '@/lib/leads/leads';
 import { cn } from '@/lib/utils';
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -37,12 +37,12 @@ export function DayPicker({ value, onChange, min, counts, label }: {
             const n = counts?.[d] ?? 0;
             return (
               <button key={d} type="button" disabled={!!min && d < min} style={i ? undefined : { gridColumnStart: lead + 1 }}
-                aria-label={`${formatDay(d)}${counts ? `, ${n} of ${DAILY_LIMIT} scheduled` : ''}`} aria-pressed={d === value}
+                aria-label={`${formatDay(d)}${counts ? `, ${n} scheduled` : ''}`} aria-pressed={d === value}
                 onClick={() => { onChange(d); setOpen(false); }}
                 className={cn('flex h-11 flex-col md:h-9 items-center justify-center rounded-md text-sm leading-none hover:bg-muted disabled:pointer-events-none disabled:opacity-35',
                   d === istDay() && 'ring-1 ring-primary/50', d === value && 'bg-primary text-primary-foreground hover:bg-primary')}>
                 {Number(d.slice(8))}
-                {n > 0 && <span className={cn('mt-0.5 text-[9px]', d === value ? 'text-primary-foreground' : n >= DAILY_LIMIT ? 'font-semibold text-destructive' : 'text-muted-foreground')}>{n}/{DAILY_LIMIT}</span>}
+                {n > 0 && <span className={cn('mt-0.5 text-[9px]', d === value ? 'text-primary-foreground' : 'text-muted-foreground')}>{n}</span>}
               </button>
             );
           })}

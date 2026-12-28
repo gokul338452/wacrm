@@ -34,7 +34,7 @@ export interface Lead {
   admission_by: string | null;
   admission_by_name: string | null;
   admission_at: string | null;
-  /** Only ever sent, to let an admin go over the daily limit. Always read back as false. */
+  /** Only ever sent. Lets an admin's save through where the database still has the old daily limit. */
   followup_override?: boolean;
 }
 
@@ -76,8 +76,6 @@ export const stagesFor = (status: LeadStatus) =>
 const OPEN: LeadStatus[] = ['interested', 'follow_up', 'not_picked_up'];
 export const isOpen = (l: Pick<Lead, 'status'>) => OPEN.includes(l.status);
 
-/** The database holds the same limit (leads_rules). */
-export const DAILY_LIMIT = 5;
 export type DayCounts = Record<string, number>;
 /** Open follow-ups one person has on each India day. Unassigned leads share one list. */
 export function dayCounts(leads: Lead[], assignee: string | null, exceptId?: string): DayCounts {
@@ -89,19 +87,14 @@ export function dayCounts(leads: Lead[], assignee: string | null, exceptId?: str
   }
   return n;
 }
-export function nextFreeDay(counts: DayCounts, from: string): string {
-  let day = from;
-  while ((counts[day] ?? 0) >= DAILY_LIMIT) day = addDays(day, 1);
-  return day;
-}
 
-/** Follow-up suggested by a stage: 10 AM some days later, or 6 PM today for "Busy", moved on if that day is full. */
-export function followupForStage(stage: string, now = new Date(), counts: DayCounts = {}): string | null {
+/** Follow-up suggested by a stage: 10 AM some days later, or 6 PM today for "Busy". */
+export function followupForStage(stage: string, now = new Date()): string | null {
   const s = STAGES[stage];
   if (!s || (!s.days && !s.soon)) return null;
   const today = istDay(now);
-  if (s.soon && istTime(now) < '18:00' && (counts[today] ?? 0) < DAILY_LIMIT) return istMoment(today, '18:00');
-  return istMoment(nextFreeDay(counts, addDays(today, s.days ?? 1)), '10:00');
+  if (s.soon && istTime(now) < '18:00') return istMoment(today, '18:00');
+  return istMoment(addDays(today, s.days ?? 1), '10:00');
 }
 
 export type Due = 'overdue' | 'today' | 'upcoming' | 'none';
@@ -202,4 +195,23 @@ export function cleanPhone(raw: string): string | null {
 export function dialNumber(phone: string): string {
   const d = phone.replace(/\D/g, '');
   return d.length === 10 ? `91${d}` : d;
+}
+
+/** The digits to look for in a typed or pasted number: +91, a leading 0, spaces and dashes do not count. */
+function phoneQueries(raw: string): string[] | null {
+  if (!/\d/.test(raw) || /\p{L}/u.test(raw)) return null;
+  const d = raw.replace(/\D/g, '');
+  if (d.length > 10) return [d.slice(-10)];
+  if (raw.replace(/[^\d+]/g, '').startsWith('+91')) return [d.slice(2)];
+  if (d.startsWith('0')) return [d.slice(1)];
+  // "91 98765" may be a country code or the start of a number, so try both until ten digits are there.
+  return d.startsWith('91') && d.length > 2 && d.length < 10 ? [d, d.slice(2)] : [d];
+}
+/** Search by name, course, university, location, email, or either phone number however it is written. */
+export function matchesSearch(l: Pick<Lead, 'name' | 'course' | 'university' | 'location' | 'email' | 'phone' | 'phone2'>, query: string): boolean {
+  const t = query.trim().toLowerCase();
+  if (!t) return true;
+  if ([l.name, l.course, l.university, l.location, l.email].some((x) => x?.toLowerCase().includes(t))) return true;
+  const wanted = phoneQueries(t);
+  return !!wanted && [l.phone, l.phone2].some((p) => { const d = (p ?? '').replace(/\D/g, ''); return !!d && wanted.some((w) => (d.length > 10 ? d.slice(-10) : d).includes(w)); });
 }

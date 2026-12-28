@@ -9,10 +9,11 @@ import { Ring, percent } from '@/components/ui/ring';
 import { useAuth } from '@/hooks/use-auth';
 import type { Named } from '@/hooks/use-leads';
 import { useTeamDays } from '@/hooks/use-team-days';
-import { DAILY_LIMIT, dueOf, followupProgress, type Lead } from '@/lib/leads/leads';
+import { dueOf, followupProgress, type Lead } from '@/lib/leads/leads';
 import { memberDays } from '@/lib/team/days';
 import { cn } from '@/lib/utils';
 
+const SHOWN = 5;
 type Part = 'attendance' | 'followups';
 
 /** Attendance and follow-ups for today in one card: side by side on a wide screen, two tabs on a phone. */
@@ -65,8 +66,8 @@ export function TodayCard({ leads, staff, isAdmin, onOpen }: { leads: Lead[] | n
         <div className={body('followups')}>
           {!leads && <p className="px-4 py-3 text-sm text-muted-foreground">Loading follow-ups</p>}
           {leads && !due.length && <p className="px-4 py-3 text-sm text-muted-foreground">Nothing due today or overdue.</p>}
-          <div className="divide-y divide-border">{due.slice(0, DAILY_LIMIT).map((l) => <LeadCard key={l.id} flat lead={l} onOpen={() => onOpen(l.id)} />)}</div>
-          <div className="px-4 pb-2 md:py-3"><Link href="/follow-ups" className={seeAll}>See all follow-ups{due.length > DAILY_LIMIT ? ` (${due.length} due)` : ''}</Link></div>
+          <div className="divide-y divide-border">{due.slice(0, SHOWN).map((l) => <LeadCard key={l.id} flat lead={l} onOpen={() => onOpen(l.id)} />)}</div>
+          <div className="px-4 pb-2 md:py-3"><Link href="/follow-ups" className={seeAll}>See all follow-ups{due.length > SHOWN ? ` (${due.length} due)` : ''}</Link></div>
         </div>
       </div>
     </section>

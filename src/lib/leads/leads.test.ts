@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, istDay, istMoment } from '@/lib/ist';
-import { isUrgent, STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, moveTo, nextFreeDay, stagesFor, type Lead } from './leads';
+import { isUrgent, STAGES, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, matchesSearch, moveTo, stagesFor, type Lead } from './leads';
 
 const at = (day: string, time: string) => new Date(istMoment(day, time));
 const now = at('2026-12-25', '15:00');
@@ -54,15 +54,12 @@ describe('leads', () => {
     expect(istDay('2026-12-31T18:30:00Z')).toBe('2027-01-01');
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
   });
-  it('counts follow-ups per person per day and finds the next free day', () => {
+  it('counts follow-ups per person per day, with no limit', () => {
     const on = (d: string, p: Partial<Lead> = {}) => lead({ next_followup: istMoment(d, '10:00'), assigned_to: 'a', ...p });
     const full = Array.from({ length: 5 }, (_, i) => on('2026-12-28', { id: `l${i}` }));
     const all = [...full, on('2026-12-28', { assigned_to: 'b' }), on('2026-12-29'), on('2026-12-28', { status: 'admission_done' }), on('2026-12-28', { disabled: true })];
     expect(dayCounts(all, 'a')).toEqual({ '2026-12-28': 5, '2026-12-29': 1 });
     expect(dayCounts(all, 'a', 'l0')['2026-12-28']).toBe(4);
-    expect(nextFreeDay(dayCounts(all, 'a'), '2026-12-28')).toBe('2026-12-29');
-    expect(followupForStage('deciding', now, dayCounts(all, 'a'))).toBe(istMoment('2026-12-29', '10:00'));
-    expect(followupForStage('busy', now, { '2026-12-25': 5 })).toBe(istMoment('2026-12-26', '10:00'));
   });
   it('puts every lead in one pipeline column', () => {
     const all = [lead({}), lead({ stage: 'processing' }), lead({ status: 'admission_done' }), lead({ status: 'admission_done', stage: 'converted' }), lead({ status: 'not_interested' }), lead({ status: 'follow_up', stage: 'deciding' }), lead({ status: 'not_picked_up' })];
@@ -98,5 +95,22 @@ describe('urgent leads', () => {
     expect(isUrgent({ ...lead, status: 'admission_done' })).toBe(false);
     expect(isUrgent({ ...lead, disabled: true })).toBe(false);
     expect(isUrgent({ ...lead, deleted_at: '2026-12-28' })).toBe(false);
+  });
+});
+
+describe('search', () => {
+  const l = { name: 'Sample Student', course: 'MBA', university: null, location: null, email: null, phone: '9876543210', phone2: '+91 90000 00001' };
+  it('finds a number however it is written', () => {
+    for (const q of ['9876543210', '+91 98765 43210', '919876543210', '91 98765 43210', '09876543210', '+91-98765-43210', '\u202a+91 98765 43210\u202c', '98765', '+91 987', '9198765', '9000000001', '+91 90000 00001'])
+      expect(matchesSearch(l, q), q).toBe(true);
+  });
+  it('does not find a different number', () => {
+    for (const q of ['9876543211', '+91 98765 43211', '9188888888']) expect(matchesSearch(l, q), q).toBe(false);
+  });
+  it('still finds names and courses', () => {
+    expect(matchesSearch(l, 'sample')).toBe(true);
+    expect(matchesSearch(l, 'mba')).toBe(true);
+    expect(matchesSearch(l, 'bca')).toBe(false);
+    expect(matchesSearch(l, ' ')).toBe(true);
   });
 });
