@@ -84,6 +84,8 @@ function SignupPageInner() {
       options: {
         data: {
           full_name: fullName,
+          // Read by pendingInvitePath until the invitation is accepted.
+          ...(inviteToken ? { invite_token: inviteToken } : {}),
         },
         emailRedirectTo,
       },

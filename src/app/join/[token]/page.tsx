@@ -90,6 +90,8 @@ export default function JoinPage() {
     undefined, // undefined = unknown / still loading; null = signed out
   );
   const [accepting, setAccepting] = useState(false);
+  // Signed up from this very invitation, so there is nothing left to ask: join at once.
+  const [autoAccept, setAutoAccept] = useState(false);
   // `redeem_invitation` returns 409 when the caller's current account
   // has domain data, or they're already a member of a shared account.
   // A transient toast wasn't enough — the user has no actionable next
@@ -145,6 +147,7 @@ export default function JoinPage() {
         if (cancelled) return;
         setPeek(peekBody);
         setAuthedUserId(authRes.data.user?.id ?? null);
+        setAutoAccept(peekBody.ok && authRes.data.user?.user_metadata?.invite_token === token);
       } catch (err) {
         console.error('[join] peek error:', err);
         if (cancelled) return;
@@ -182,6 +185,8 @@ export default function JoinPage() {
         setAccepting(false);
         return;
       }
+      // Joined: the invitation no longer has to be offered at sign-in.
+      await createClient().auth.updateUser({ data: { invite_token: null } }).catch(() => undefined);
       toast.success(t('welcome'));
       // Full reload (not router.push) so AuthProvider re-fetches
       // the profile with the new account_id and account_role.
@@ -192,6 +197,16 @@ export default function JoinPage() {
       setAccepting(false);
     }
   }, [token, t]);
+
+  useEffect(() => {
+    if (!autoAccept) return;
+    // Once only: if it fails, the Accept button stays for another try.
+    const timer = setTimeout(() => {
+      setAutoAccept(false);
+      void handleAccept();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [autoAccept, handleAccept]);
 
   const handleSignOutAndRetry = useCallback(async () => {
     setSigningOut(true);

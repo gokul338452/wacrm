@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { canOpenPath } from "@/lib/auth/staff-access";
+import { pendingInvitePath } from "@/lib/auth/pending-invite";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
@@ -20,6 +21,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const allowed = canOpenPath(accountRole, pathname);
+  const invitePath = pendingInvitePath(user?.user_metadata, accountRole);
   const t = useTranslations("DashboardShell");
 
   // Sidebar drawer state — only used on mobile. On lg+ the sidebar is
@@ -33,12 +35,17 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
     }
   }, [user, loading, router]);
 
+  // Invited but not accepted yet: finish that first. A full load, as /join sits outside this shell.
+  useEffect(() => {
+    if (invitePath) window.location.replace(invitePath);
+  }, [invitePath]);
+
   // Staff who type an admin page's address go back to their dashboard.
   useEffect(() => {
     if (user && !profileLoading && !allowed) router.replace("/dashboard");
   }, [user, profileLoading, allowed, router]);
 
-  if (loading) {
+  if (loading || invitePath) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">

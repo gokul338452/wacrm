@@ -20,9 +20,8 @@ export function canTrashLead(role: Role, userId: string | null | undefined, lead
   return atLeast(role, 'agent') && !!userId && lead.created_by === userId && lead.assigned_to === userId && !lead.disabled;
 }
 
-/** The dashboard greeting. Staff see their own name; the owner and admins always see Gokul. */
-export function greetingFor(role: Role, fullName: string | null | undefined): string {
-  if (atLeast(role, 'admin')) return 'Hi, Gokul';
+/** The dashboard greeting: always the name of the person signed in. */
+export function greetingFor(fullName: string | null | undefined): string {
   const name = fullName?.trim().replace(/\s+/g, ' ');
   return name ? `Hi, ${name}` : 'Hi';
 }

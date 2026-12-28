@@ -34,15 +34,11 @@ describe('lead permissions', () => {
 });
 
 describe('dashboard greeting', () => {
-  it('greets staff by their own full name', () => {
-    expect(greetingFor('agent', ' Sample  Staff ')).toBe('Hi, Sample Staff');
+  it('greets people by their own full name', () => {
+    expect(greetingFor(' Sample  Staff ')).toBe('Hi, Sample Staff');
   });
-  it('always greets the owner and admins as Gokul', () => {
-    for (const name of ['Gokul', 'Sample Manager', '', null]) for (const r of ['owner', 'admin']) expect(greetingFor(r, name)).toBe('Hi, Gokul');
-  });
-  it('says only Hi when a name is missing, and never calls an unknown role Gokul', () => {
-    expect(greetingFor('agent', '  ')).toBe('Hi');
-    expect(greetingFor('agent', null)).toBe('Hi');
-    expect(greetingFor(null, null)).toBe('Hi');
+  it('says only Hi when a name is missing', () => {
+    expect(greetingFor('  ')).toBe('Hi');
+    expect(greetingFor(null)).toBe('Hi');
   });
 });

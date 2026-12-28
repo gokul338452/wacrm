@@ -21,7 +21,7 @@ const MAIN: { id: LeadStatus; color: string }[] = [
 const REST = STATUSES.filter((s) => !MAIN.some((m) => m.id === s.id));
 
 export function LeadsOverview() {
-  const { profile, accountRole, profileLoading } = useAuth();
+  const { profile, profileLoading } = useAuth();
   const { leads, failed, reload, sources, reasons, staff, isAdmin } = useLeads();
   const [openId, setOpenId] = useState<string | null>(null);
   const [allStages, setAllStages] = useState(false);
@@ -43,7 +43,7 @@ export function LeadsOverview() {
 
   return (
     <section className="mx-auto w-full max-w-7xl space-y-4">
-      <h1 className="truncate text-xl font-bold tracking-tight md:text-2xl">{profileLoading ? 'Hi' : greetingFor(accountRole, profile?.full_name)}</h1>
+      <h1 className="truncate text-xl font-bold tracking-tight md:text-2xl">{profileLoading ? 'Hi' : greetingFor(profile?.full_name)}</h1>
       {failed && !leads && <button className="min-h-11 text-sm text-destructive underline" onClick={() => void reload()}>Could not load leads. Try again</button>}
 
       {(leads || !failed) && <LatestLeads leads={leads} onOpen={setOpenId} />}

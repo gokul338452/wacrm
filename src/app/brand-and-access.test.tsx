@@ -34,10 +34,10 @@ describe('dashboard', () => {
     }
     for (const r of ['agent', 'viewer', 'staff', null]) expect(dashboardAs(r)).not.toContain('WhatsApp area');
   });
-  it('greets staff by name and admins as Gokul', () => {
+  it('greets everyone by their own name', () => {
     expect(dashboardAs('agent')).toContain('>Hi, Sample Staff</h1>');
-    expect(dashboardAs('admin', 'Sample Manager')).toContain('>Hi, Gokul</h1>');
-    expect(dashboardAs('owner')).toContain('>Hi, Gokul</h1>');
+    expect(dashboardAs('admin', 'Sample Manager')).toContain('>Hi, Sample Manager</h1>');
+    expect(dashboardAs('owner')).toContain('>Hi, Sample Staff</h1>');
     expect(dashboardAs('agent', '')).toContain('>Hi</h1>');
   });
 });
