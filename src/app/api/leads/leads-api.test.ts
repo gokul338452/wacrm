@@ -31,7 +31,7 @@ import { DELETE, PATCH } from './[id]/route';
 
 const req = (method: string, body?: unknown) => new Request('http://localhost/api/leads', { method, body: body ? JSON.stringify(body) : undefined });
 const params = { params: Promise.resolve({ id: ID }) };
-const add = (extra: Row = {}) => POST(req('POST', { phone: '9000000001', course: 'BA', university: 'Sample University', ...extra }));
+const add = (extra: Row = {}) => POST(req('POST', { name: 'Sample Student', phone: '9000000001', ...extra }));
 const as = (role: string, user = 'staff-1') => Object.assign(db, { role, user });
 const lead = (p: Row = {}) => { db.lead = { id: ID, created_by: 'staff-1', assigned_to: 'staff-1', deleted_at: null, disabled: false, ...p }; };
 const writes = () => db.calls.map(([op]) => op);
@@ -61,6 +61,18 @@ describe('POST /api/leads', () => {
     as('agent', '');
     expect((await add()).status).toBe(401);
     expect(writes()).toEqual([]);
+  });
+  it('needs only a name and phone number', async () => {
+    expect((await add()).status).toBe(201);
+    expect(db.calls[0][1]).toMatchObject({ name: 'Sample Student', course: null, university: null });
+    db.calls = [];
+    expect((await add({ name: ' ' })).status).toBe(400);
+    expect((await add({ phone: '' })).status).toBe(400);
+    expect(writes()).toEqual([]);
+  });
+  it('keeps a course and university when they are given', async () => {
+    expect((await add({ course: 'BA', university: 'Sample University' })).status).toBe(201);
+    expect(db.calls[0][1]).toMatchObject({ course: 'BA', university: 'Sample University' });
   });
   it('checks the phone number and explains a duplicate', async () => {
     expect((await add({ phone: '123' })).status).toBe(400);

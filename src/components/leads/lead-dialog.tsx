@@ -69,9 +69,6 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
     if (changed.includes('phone') && !cleanPhone(d.phone)) return setError('Enter a valid 10-digit mobile number.');
     const patch = Object.fromEntries(changed.map((k) => [k, d[k] === '' ? null : d[k]])) as Partial<Lead>;
     if (patch.phone) patch.phone = cleanPhone(patch.phone)!;
-    // A lead marked Not Interested saves without any other detail.
-    if (d.status !== 'not_interested' && (!d.course?.trim() || !d.university?.trim()) && changed.some((k) => k === 'course' || k === 'university'))
-      return setError('Course and university are required.');
     if (d.next_followup && isOpen(d)) patch.followup_override = true;
     void write(patch, 'Lead saved');
   };
@@ -179,7 +176,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
           </div>
         )}
         </div>
-        <div className="shrink-0 border-t border-border p-3"><Button size="lg" className="w-full" disabled={busy || !changed.length} onClick={save}>{busy ? 'Saving…' : 'Save details'}</Button></div>
+        <div className="shrink-0 border-t border-border p-3"><Button size="lg" className="w-full" disabled={busy || !changed.length} onClick={save}>{busy ? 'Saving…' : changed.length ? 'Save details' : 'All changes saved'}</Button></div>
       </DialogContent>
     </Dialog>
   );

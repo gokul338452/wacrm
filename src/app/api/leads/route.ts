@@ -13,16 +13,15 @@ export async function POST(request: Request) {
     if (!body || typeof body !== 'object') return fail(400, 'The lead details could not be read.');
     const v = (k: string) => (typeof body[k] === 'string' ? (body[k] as string).trim() : '');
 
+    if (!v('name')) return fail(400, 'Name is required.');
     const phone = cleanPhone(v('phone'));
     if (!phone) return fail(400, 'Enter a valid 10-digit mobile number.');
-    if (!v('course')) return fail(400, 'Course is required.');
-    if (!v('university')) return fail(400, 'University is required.');
     const admin = canAssignLeads(role);
     if (!admin && v('assigned_to') && v('assigned_to') !== userId) return fail(403, 'You can add leads only for yourself.');
 
     const { data, error } = await supabase.from('leads').insert({
-      account_id: accountId, name: v('name') || null, phone, email: v('email') || null,
-      course: v('course'), university: v('university'), location: v('location') || null,
+      account_id: accountId, name: v('name'), phone, email: v('email') || null,
+      course: v('course') || null, university: v('university') || null, location: v('location') || null,
       source_id: v('source_id') || null, created_by: userId,
       assigned_to: admin ? v('assigned_to') || null : userId,
     }).select('id').single();
