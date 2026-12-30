@@ -1,5 +1,6 @@
 import { addDays, formatDate, istDay, istMoment, istTime } from '@/lib/ist';
 import { FORM_LABEL, isFormKind } from './forms';
+import { matchesPhone } from './phone';
 
 export { formatDate };
 
@@ -199,33 +200,10 @@ export function describeActivity(a: Pick<LeadActivity, 'action' | 'details'>): s
   }
 }
 
-/** A 10-digit Indian mobile number, or null. Accepts +91 and a leading 0. */
-export function cleanPhone(raw: string): string | null {
-  let d = raw.replace(/\D/g, '');
-  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
-  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
-  return /^[6-9]\d{9}$/.test(d) ? d : null;
-}
-export function dialNumber(phone: string): string {
-  const d = phone.replace(/\D/g, '');
-  return d.length === 10 ? `91${d}` : d;
-}
-
-/** The digits to look for in a typed or pasted number: +91, a leading 0, spaces and dashes do not count. */
-function phoneQueries(raw: string): string[] | null {
-  if (!/\d/.test(raw) || /\p{L}/u.test(raw)) return null;
-  const d = raw.replace(/\D/g, '');
-  if (d.length > 10) return [d.slice(-10)];
-  if (raw.replace(/[^\d+]/g, '').startsWith('+91')) return [d.slice(2)];
-  if (d.startsWith('0')) return [d.slice(1)];
-  // "91 98765" may be a country code or the start of a number, so try both until ten digits are there.
-  return d.startsWith('91') && d.length > 2 && d.length < 10 ? [d, d.slice(2)] : [d];
-}
 /** Search by name, course, university, location, email, or either phone number however it is written. */
 export function matchesSearch(l: Pick<Lead, 'name' | 'course' | 'university' | 'location' | 'email' | 'phone' | 'phone2'>, query: string): boolean {
   const t = query.trim().toLowerCase();
   if (!t) return true;
   if ([l.name, l.course, l.university, l.location, l.email].some((x) => x?.toLowerCase().includes(t))) return true;
-  const wanted = phoneQueries(t);
-  return !!wanted && [l.phone, l.phone2].some((p) => { const d = (p ?? '').replace(/\D/g, ''); return !!d && wanted.some((w) => (d.length > 10 ? d.slice(-10) : d).includes(w)); });
+  return matchesPhone([l.phone, l.phone2], t);
 }

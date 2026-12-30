@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils';
 import { logContact } from '@/hooks/use-leads';
 import { useNow } from '@/hooks/use-now';
 import { formatTime, istTime } from '@/lib/ist';
-import { STAGES, dialNumber, dueOf, formatDate, isLatest, stageOf, statusOf, type Lead } from '@/lib/leads/leads';
+import { STAGES, dueOf, formatDate, isLatest, stageOf, statusOf, type Lead } from '@/lib/leads/leads';
+import { dialNumber } from '@/lib/leads/phone';
 
 const DUE_LABEL = { overdue: 'Overdue, ', urgent: 'Urgent, ', upcoming: '', called: 'Called, set next date. Was ' };
 

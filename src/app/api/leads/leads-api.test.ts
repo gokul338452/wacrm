@@ -70,6 +70,10 @@ describe('POST /api/leads', () => {
     expect((await add({ phone: '' })).status).toBe(400);
     expect(writes()).toEqual([]);
   });
+  it('saves a number from another country with its code', async () => {
+    expect((await add({ phone: '+971 50 123 4567' })).status).toBe(201);
+    expect(db.calls[0][1]).toMatchObject({ phone: '+971501234567' });
+  });
   it('keeps a course and university when they are given', async () => {
     expect((await add({ course: 'BA', university: 'Sample University' })).status).toBe(201);
     expect(db.calls[0][1]).toMatchObject({ course: 'BA', university: 'Sample University' });

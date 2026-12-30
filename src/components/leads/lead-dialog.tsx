@@ -10,13 +10,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/hooks/use-auth';
 import { callLeads, logContact, type Named } from '@/hooks/use-leads';
 import { createClient } from '@/lib/supabase/client';
-import { STATUSES, cleanPhone, dayCounts, dialNumber, followupForStage, formatDate, isOpen, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
+import { STATUSES, dayCounts, followupForStage, formatDate, isOpen, stageOf, stagesFor, type Lead, type LeadStatus } from '@/lib/leads/leads';
 import { canDeleteLeadForever, canRestoreLead, canTrashLead } from '@/lib/leads/permissions';
+import { PHONE_HELP, cleanPhone, dialNumber } from '@/lib/leads/phone';
 import { Field, Pick } from './fields';
 import { FollowUpPicker } from './follow-up-picker';
 import { HoldButton } from './hold-button';
 import { LeadLinks } from './lead-links';
 import { LeadTimeline } from './lead-timeline';
+import { PhoneInput } from './phone-input';
 
 const EDITABLE = ['name', 'phone', 'phone2', 'email', 'course', 'university', 'location', 'source_id', 'status', 'stage', 'lost_reason_id', 'assigned_to', 'next_followup', 'note', 'wants_loan', 'admission_by'] as const;
 
@@ -66,7 +68,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
   const mayDelete = !!lead.deleted_at && canDeleteLeadForever(accountRole);
   const save = () => {
     setAsking(false);
-    if (changed.includes('phone') && !cleanPhone(d.phone)) return setError('Enter a valid 10-digit mobile number.');
+    if (changed.includes('phone') && !cleanPhone(d.phone)) return setError(PHONE_HELP);
     const patch = Object.fromEntries(changed.map((k) => [k, d[k] === '' ? null : d[k]])) as Partial<Lead>;
     if (patch.phone) patch.phone = cleanPhone(patch.phone)!;
     if (d.next_followup && isOpen(d)) patch.followup_override = true;
@@ -134,7 +136,7 @@ export function LeadDialog({ lead, leads, onClose, onSaved, sources, reasons, st
             </Field>
           )}
           {isOpen(d) && <FollowUpPicker value={d.next_followup} onChange={(next_followup) => set({ next_followup })} counts={counts} />}
-          {text('phone', isAdmin ? 'Phone' : 'Phone (admin can change)', { type: 'tel', readOnly: !isAdmin })}
+          {isAdmin ? <PhoneInput label="Phone" value={d.phone} onChange={(phone) => set({ phone })} /> : text('phone', 'Phone (admin can change)', { type: 'tel', readOnly: true })}
           {text('phone2', 'Second phone', { type: 'tel' })}
           {text('course', 'Course')}
           {text('university', 'University')}

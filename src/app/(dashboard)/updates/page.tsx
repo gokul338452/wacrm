@@ -9,7 +9,8 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { logContact, useLeads } from '@/hooks/use-leads';
 import { copyText } from '@/lib/copy-text';
 import { addDays, formatDay, istDay } from '@/lib/ist';
-import { dialNumber, statusOf } from '@/lib/leads/leads';
+import { statusOf } from '@/lib/leads/leads';
+import { dialNumber } from '@/lib/leads/phone';
 import { DAILY_DRAFTS, updateText, updatesFor } from '@/lib/leads/updates';
 
 /** Draft messages only. Nothing here sends: a person copies the text or opens WhatsApp Web and presses send there. */

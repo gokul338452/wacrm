@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, istDay, istMoment } from '@/lib/ist';
-import { STAGES, addedBetween, boardColumns, cleanPhone, dayCounts, describeActivity, dialNumber, dueOf, followupForStage, followupProgress, isLatest, matchesSearch, moveTo, stagesFor, type Lead } from './leads';
+import { STAGES, addedBetween, boardColumns, dayCounts, describeActivity, dueOf, followupForStage, followupProgress, isLatest, matchesSearch, moveTo, stagesFor, type Lead } from './leads';
 
 const at = (day: string, time: string) => new Date(istMoment(day, time));
 const now = at('2026-12-25', '15:00');
 const lead = (p: Partial<Lead>) => ({ id: 'x', status: 'interested', stage: null, assigned_to: null, next_followup: null, disabled: false, deleted_at: null, ...p }) as Lead;
 describe('leads', () => {
-  it('cleans Indian mobile numbers', () => {
-    expect(cleanPhone('+91 98765 43210')).toBe('9876543210');
-    expect(cleanPhone('09876543210')).toBe('9876543210');
-    expect(cleanPhone('12345')).toBeNull();
-    expect(dialNumber('9876543210')).toBe('919876543210');
-  });
   it('sorts follow-ups against the live time', () => {
     const l = (day: string, time: string, p: Partial<Lead> = {}) => dueOf(lead({ status: 'follow_up', next_followup: istMoment(day, time), ...p }), now);
     expect(l('2026-12-24', '23:59')).toBe('overdue');
@@ -122,6 +116,11 @@ describe('search', () => {
   });
   it('does not find a different number', () => {
     for (const q of ['9876543211', '+91 98765 43211', '9188888888']) expect(matchesSearch(l, q), q).toBe(false);
+  });
+  it('finds a number from another country', () => {
+    const uae = { ...l, phone: '+971501234567', phone2: null };
+    for (const q of ['+971501234567', '+971 50 123 4567', '00971501234567', '971501234567', '0501234567', '501234567', '+971 50', '97150']) expect(matchesSearch(uae, q), q).toBe(true);
+    for (const q of ['+971501234568', '+966501234567']) expect(matchesSearch(uae, q), q).toBe(false);
   });
   it('still finds names and courses', () => {
     expect(matchesSearch(l, 'sample')).toBe(true);

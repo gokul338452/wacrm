@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
-import { cleanPhone } from '@/lib/leads/leads';
 import { canAssignLeads } from '@/lib/leads/permissions';
+import { PHONE_HELP, cleanPhone } from '@/lib/leads/phone';
 
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
 
     if (!v('name')) return fail(400, 'Name is required.');
     const phone = cleanPhone(v('phone'));
-    if (!phone) return fail(400, 'Enter a valid 10-digit mobile number.');
+    if (!phone) return fail(400, PHONE_HELP);
     const admin = canAssignLeads(role);
     if (!admin && v('assigned_to') && v('assigned_to') !== userId) return fail(403, 'You can add leads only for yourself.');
 
